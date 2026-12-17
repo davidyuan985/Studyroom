@@ -107,7 +107,7 @@ export default async function HomePage() {
                 </Link>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                演示账号自带 2 门示范课程与 3 份示例资料（含已提取正文），无需配置即可体验。
+                演示账号自带 5 门真实课程与 28 份学习资料（含已提取正文与在线原文件），无需配置即可体验。
               </p>
             </div>
           )}
@@ -257,16 +257,16 @@ export default async function HomePage() {
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {[
                 {
-                  title: "2 门示范课程",
-                  desc: "心理学导论与 Python 程序设计，覆盖文理两个方向，体验跨专业整理。",
+                  title: "5 门真实课程",
+                  desc: "来自 Bookroom 书房：现代农业概论、大学物理实验、高等数学、概率论与数理统计、大学英语。",
                 },
                 {
-                  title: "3 份示例学习资料",
-                  desc: "课程资料、书籍文章、通用资料各一份，带标签、学期与文件元信息。",
+                  title: "28 份学习资料",
+                  desc: "涵盖课程课件、课程总结、真题、物理实验资料、期中测试与长篇小说，支持在线阅读与下载。",
                 },
                 {
-                  title: "预提取正文",
-                  desc: "每份资料都准备好了正文文本，可直接用于阅读器、AI 问答与 Notebook Studio 学习台。",
+                  title: "AI 问答与学习台",
+                  desc: "已提取正文的资料可直接用于 AI 问答与 Notebook Studio；扫描版 PDF 与转换版 EPUB 也能流畅阅读。",
                 },
               ].map((item) => (
                 <div

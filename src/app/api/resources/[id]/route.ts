@@ -1,3 +1,4 @@
+import { isBaselineResourceId } from "@/lib/baseline-materials";
 import { ApiError, errorResponse, json, requireApiUser } from "@/lib/library/http";
 import { getResourceDetail } from "@/lib/library/queries";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +34,9 @@ export async function DELETE(
       select: { id: true, userId: true },
     });
     if (!resource) throw new ApiError(404, "资料不存在");
+    if (isBaselineResourceId(resource.id)) {
+      throw new ApiError(403, "预置学习资料不可删除，可以收藏或上传自己的资料");
+    }
     if (resource.userId !== user.id) {
       throw new ApiError(403, "只能删除自己上传的资料");
     }

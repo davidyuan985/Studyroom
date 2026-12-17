@@ -131,7 +131,7 @@ export function TopicComposer({
             maxLength={MAX_TOPIC_TITLE}
             placeholder={
               type === "RESOURCE_REQUEST"
-                ? "例如：求心理学导论期末复习提纲"
+                ? "例如：求现代农业概论期末复习提纲"
                 : "用一句话说清你想讨论的问题"
             }
             className="w-full rounded-xl border border-line bg-paper/40 px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-accent"
