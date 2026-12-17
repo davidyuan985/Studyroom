@@ -1,5 +1,6 @@
 import type { CurrentUser } from "@/lib/auth";
 import { getUnreadNotificationCount } from "@/lib/community/queries";
+import { MobileBottomNav } from "./mobile-bottom-nav";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
@@ -13,7 +14,11 @@ export async function AppShell({
   const unreadCount = user ? await getUnreadNotificationCount(user.id) : 0;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div
+      className={`flex min-h-screen flex-col ${
+        user ? "pb-16 md:pb-0" : ""
+      }`}
+    >
       <SiteHeader
         unreadCount={unreadCount}
         user={
@@ -28,6 +33,7 @@ export async function AppShell({
       />
       <main className="flex-1">{children}</main>
       <SiteFooter />
+      {user ? <MobileBottomNav /> : null}
     </div>
   );
 }

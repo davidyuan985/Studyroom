@@ -42,6 +42,7 @@ export function ResourceReader({
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const hasInteractedRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const saveProgress = useCallback(
     async (target: number) => {
@@ -114,6 +115,36 @@ export function ResourceReader({
     goToPage(Number.parseInt(trimmed, 10));
   };
 
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    if (window.getSelection()?.toString()) {
+      touchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // 移动端左右滑动翻页：横向位移足够大且明显大于纵向滚动
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    if (dx < 0) {
+      if (page < effectivePageCount) goToPage(page + 1);
+    } else if (page > 1) {
+      goToPage(page - 1);
+    }
+  };
+
   if (assets.length === 0) {
     return (
       <div className="space-y-4">
@@ -153,7 +184,7 @@ export function ResourceReader({
             type="button"
             onClick={() => goToPage(page - 1)}
             disabled={page <= 1}
-            className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-line px-3 py-2 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             上一页
@@ -184,7 +215,7 @@ export function ResourceReader({
             type="button"
             onClick={() => goToPage(page + 1)}
             disabled={page >= effectivePageCount}
-            className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-line px-3 py-2 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             下一页
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -214,25 +245,34 @@ export function ResourceReader({
         </p>
       ) : null}
 
-      {format === "PDF" ? (
-        <PdfViewer
-          resourceId={resourceId}
-          page={page}
-          onPageCount={handlePageCount}
-        />
-      ) : format === "IMAGES" ? (
-        <ImageGroupViewer
-          resourceId={resourceId}
-          page={page}
-          assets={assets}
-        />
-      ) : (
-        <TextViewer
-          resourceId={resourceId}
-          page={page}
-          onPageCount={handlePageCount}
-        />
-      )}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="touch-pan-y select-text"
+      >
+        {format === "PDF" ? (
+          <PdfViewer
+            resourceId={resourceId}
+            page={page}
+            onPageCount={handlePageCount}
+          />
+        ) : format === "IMAGES" ? (
+          <ImageGroupViewer
+            resourceId={resourceId}
+            page={page}
+            assets={assets}
+          />
+        ) : (
+          <TextViewer
+            resourceId={resourceId}
+            page={page}
+            onPageCount={handlePageCount}
+          />
+        )}
+        <p className="mt-2 text-center text-[11px] text-ink-soft md:hidden">
+          左右滑动可翻页
+        </p>
+      </div>
     </div>
   );
 }
