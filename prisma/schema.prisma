@@ -26,6 +26,25 @@ enum ArtifactType {
   NOTES      // 笔记
 }
 
+enum TopicType {
+  DISCUSSION
+  RESOURCE_REQUEST
+}
+
+enum NotificationType {
+  MENTION
+}
+
+enum CheckInVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum AnnouncementType {
+  FEATURE
+  NOTICE
+}
+
 enum ResourceFormat {
   PDF
   TXT
@@ -78,6 +97,9 @@ model User {
   subjectFollows  SubjectFollow[]
   courseFollows   CourseFollow[]
   favorites       Favorite[]
+  notifications   Notification[] @relation("NotificationRecipient")
+  actorNotifications Notification[] @relation("NotificationActor")
+  repliesReceived Comment[] @relation("CommentReplyTo")
 }
 
 model Subject {
@@ -177,6 +199,7 @@ model Resource {
   artifacts StudioArtifact[]
   assets    ResourceAsset[]
   favorites Favorite[]
+  commentResources CommentResource[]
 
   @@index([userId])
   @@index([courseId])
@@ -261,42 +284,108 @@ model Topic {
   title     String
   content   String
   tags      String   @default("[]")
+  type      TopicType @default(DISCUSSION)
+  resolved  Boolean  @default(false)
+  resolvedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   course   Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
   comments Comment[]
+  notifications Notification[]
 
   @@index([userId])
   @@index([courseId])
+  @@index([type])
+  @@index([resolved])
 }
 
 model Comment {
-  id        String   @id @default(cuid())
-  topicId   String
-  userId    String
-  content   String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(cuid())
+  topicId       String
+  userId        String
+  parentId      String?
+  replyToUserId String?
+  content       String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       Topic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent      Comment?          @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[]         @relation("CommentReplies")
+  replyToUser User?             @relation("CommentReplyTo", fields: [replyToUserId], references: [id], onDelete: SetNull)
+  resources   CommentResource[]
+  notifications Notification[]
 
   @@index([topicId])
   @@index([userId])
+  @@index([parentId])
+}
+
+model CommentResource {
+  id         String   @id @default(cuid())
+  commentId  String
+  resourceId String
+  createdAt  DateTime @default(now())
+
+  comment  Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, resourceId])
+  @@index([commentId])
+  @@index([resourceId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  actorId   String
+  type      NotificationType @default(MENTION)
+  topicId   String?
+  commentId String?
+  title     String
+  content   String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user    User     @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor   User     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  topic   Topic?   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([topicId])
+}
+
+model Announcement {
+  id        String           @id @default(cuid())
+  title     String
+  content   String
+  type      AnnouncementType @default(NOTICE)
+  active    Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([active, createdAt])
 }
 
 model CheckIn {
-  id        String   @id @default(cuid())
-  userId    String
-  date      String
-  minutes   Int      @default(0)
-  note      String?
-  createdAt DateTime @default(now())
+  id         String            @id @default(cuid())
+  userId     String
+  date       String
+  minutes    Int               @default(0)
+  note       String?
+  imagePath  String?
+  imageMime  String?
+  visibility CheckInVisibility @default(PUBLIC)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId])
+  @@index([visibility])
 }

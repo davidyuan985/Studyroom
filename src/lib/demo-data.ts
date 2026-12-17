@@ -7,6 +7,7 @@ import {
   ensureStorageRoot,
   getResourceDir,
   removeResourceDir,
+  resolveStoredPath,
   stageDirFor,
   writeStagedFile,
 } from "./storage";
@@ -368,6 +369,44 @@ async function buildDemoResources(): Promise<
   });
 }
 
+export const DEMO_ANNOUNCEMENTS = [
+  {
+    id: "seed-announcement-community-checkin",
+    title: "互助社区与每日打卡上线",
+    content:
+      "现在可以在互助社区发起学习话题或求资料帖，回复时直接推荐资料并 @ 同学；每天到打卡页记录学习心得与图片，还可以选择仅自己可见。",
+    type: "FEATURE" as const,
+  },
+  {
+    id: "seed-announcement-ai-notebook",
+    title: "AI 资料问答与 Notebook Studio 已开放",
+    content:
+      "在阅读器右侧可以基于当前资料提问并查看引用片段；在学习工作台可一键生成抽认卡、随堂测验、思维导图与时间线。",
+    type: "NOTICE" as const,
+  },
+];
+
+export async function seedDemoAnnouncements(): Promise<void> {
+  for (const announcement of DEMO_ANNOUNCEMENTS) {
+    await prisma.announcement.upsert({
+      where: { id: announcement.id },
+      create: {
+        id: announcement.id,
+        title: announcement.title,
+        content: announcement.content,
+        type: announcement.type,
+        active: true,
+      },
+      update: {
+        title: announcement.title,
+        content: announcement.content,
+        type: announcement.type,
+        active: true,
+      },
+    });
+  }
+}
+
 export type DemoResetResult = {
   userId: string;
   courseCount: number;
@@ -431,6 +470,9 @@ export async function resetDemoData(): Promise<DemoResetResult> {
         });
         removedResourceIds = nonBaselineResources.map((item) => item.id);
 
+        await tx.notification.deleteMany({
+          where: { OR: [{ userId }, { actorId: userId }] },
+        });
         await tx.comment.deleteMany({ where: { userId } });
         await tx.topic.deleteMany({ where: { userId } });
         await tx.studioArtifact.deleteMany({ where: { userId } });
@@ -585,6 +627,16 @@ export async function resetDemoData(): Promise<DemoResetResult> {
     throw error;
   }
 
+  // 清理演示账号的打卡图片目录
+  try {
+    await fs.rm(resolveStoredPath(`checkins/${result.userId}`), {
+      recursive: true,
+      force: true,
+    });
+  } catch (error) {
+    console.error("[demo-data] 清理打卡图片失败：", error);
+  }
+
   // 事务成功后切换文件：先删除旧目录（含非基线资源目录），再把暂存目录就位
   try {
     for (const resourceId of removedResourceIds) {
@@ -603,6 +655,7 @@ export async function resetDemoData(): Promise<DemoResetResult> {
     await fs.rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
   }
 
+  await seedDemoAnnouncements();
   return result;
 }
 
@@ -612,6 +665,7 @@ export async function resetDemoData(): Promise<DemoResetResult> {
 export async function ensureDemoData(): Promise<
   DemoResetResult & { repaired: boolean }
 > {
+  await seedDemoAnnouncements();
   const existing = await prisma.user.findUnique({
     where: { username: DEMO_USER_PROFILE.username },
     include: {
