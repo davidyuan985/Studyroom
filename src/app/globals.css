@@ -53,3 +53,138 @@
     outline-offset: 2px;
   }
 }
+
+@layer components {
+  .reader-prose {
+    color: var(--color-ink);
+    font-size: 1rem;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .reader-prose > :first-child {
+    margin-top: 0;
+  }
+
+  .reader-prose > :last-child {
+    margin-bottom: 0;
+  }
+
+  .reader-prose h1,
+  .reader-prose h2,
+  .reader-prose h3,
+  .reader-prose h4,
+  .reader-prose h5,
+  .reader-prose h6 {
+    margin: 1.4em 0 0.6em;
+    font-family: var(--font-serif);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+
+  .reader-prose h1 {
+    font-size: 1.5rem;
+  }
+
+  .reader-prose h2 {
+    font-size: 1.3rem;
+  }
+
+  .reader-prose h3 {
+    font-size: 1.15rem;
+  }
+
+  .reader-prose p {
+    margin: 0.85em 0;
+  }
+
+  .reader-prose ul,
+  .reader-prose ol {
+    margin: 0.85em 0;
+    padding-left: 1.5em;
+  }
+
+  .reader-prose ul {
+    list-style: disc;
+  }
+
+  .reader-prose ol {
+    list-style: decimal;
+  }
+
+  .reader-prose li {
+    margin: 0.35em 0;
+  }
+
+  .reader-prose blockquote {
+    margin: 1em 0;
+    border-left: 3px solid var(--color-gold);
+    background: var(--color-paper-deep);
+    padding: 0.6em 1em;
+    color: var(--color-ink-soft);
+    border-radius: 0 0.5rem 0.5rem 0;
+  }
+
+  .reader-prose a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .reader-prose strong {
+    font-weight: 600;
+  }
+
+  .reader-prose code {
+    border-radius: 0.3rem;
+    background: var(--color-paper-deep);
+    padding: 0.1em 0.35em;
+    font-size: 0.9em;
+  }
+
+  .reader-prose pre {
+    margin: 1em 0;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background: var(--color-paper-deep);
+    padding: 0.9em 1em;
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+
+  .reader-prose pre code {
+    background: transparent;
+    padding: 0;
+  }
+
+  .reader-prose table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 1em 0;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .reader-prose th,
+  .reader-prose td {
+    border: 1px solid var(--color-line);
+    padding: 0.5em 0.75em;
+    text-align: left;
+  }
+
+  .reader-prose th {
+    background: var(--color-paper-deep);
+    font-weight: 600;
+  }
+
+  .reader-prose hr {
+    margin: 1.5em 0;
+    border: none;
+    border-top: 1px solid var(--color-line);
+  }
+}
