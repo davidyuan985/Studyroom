@@ -1,5 +1,17 @@
+import { randomUUID } from "node:crypto";
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { hashSync } from "bcryptjs";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import {
+  ensureStorageRoot,
+  getResourceDir,
+  removeResourceDir,
+  stageDirFor,
+  writeStagedFile,
+} from "./storage";
 import { prisma } from "./prisma";
+import { convertTextDocument } from "./reader/convert";
 
 export const DEMO_CREDENTIALS = {
   username: "demo",
@@ -13,10 +25,52 @@ export const DEMO_USER_PROFILE = {
   role: "DEMO" as const,
 } as const;
 
-type DemoCourseKey = "psych" | "cs";
+export const DEMO_SUBJECT_IDS = {
+  psych: "seed-subject-psych",
+  cs: "seed-subject-cs",
+} as const;
+
+export const DEMO_COURSE_IDS = {
+  psych: "seed-course-psych",
+  cs: "seed-course-cs",
+} as const;
+
+export const DEMO_RESOURCE_IDS = {
+  psychMemory: "seed-resource-psych-memory",
+  howToLearn: "seed-resource-how-to-learn",
+  examWeek: "seed-resource-exam-week",
+} as const;
+
+type DemoSubjectKey = keyof typeof DEMO_SUBJECT_IDS;
+type DemoCourseKey = keyof typeof DEMO_COURSE_IDS;
+
+export const DEMO_SUBJECTS: Array<{
+  key: DemoSubjectKey;
+  id: string;
+  name: string;
+  nameKey: string;
+  aliases: string[];
+}> = [
+  {
+    key: "psych",
+    id: DEMO_SUBJECT_IDS.psych,
+    name: "心理学",
+    nameKey: "心理学",
+    aliases: ["心理", "认知科学", "学习科学"],
+  },
+  {
+    key: "cs",
+    id: DEMO_SUBJECT_IDS.cs,
+    name: "计算机",
+    nameKey: "计算机",
+    aliases: ["编程", "Python", "程序设计", "计算机科学"],
+  },
+];
 
 export const DEMO_COURSES: Array<{
   key: DemoCourseKey;
+  id: string;
+  subjectId: string;
   title: string;
   code: string;
   description: string;
@@ -26,6 +80,8 @@ export const DEMO_COURSES: Array<{
 }> = [
   {
     key: "psych",
+    id: DEMO_COURSE_IDS.psych,
+    subjectId: DEMO_SUBJECT_IDS.psych,
     title: "心理学导论",
     code: "PSYC101",
     description:
@@ -36,6 +92,8 @@ export const DEMO_COURSES: Array<{
   },
   {
     key: "cs",
+    id: DEMO_COURSE_IDS.cs,
+    subjectId: DEMO_SUBJECT_IDS.cs,
     title: "Python 程序设计",
     code: "CS101",
     description: "面向零基础跨专业同学，用数据与小题掌握编程基本思维。",
@@ -45,30 +103,25 @@ export const DEMO_COURSES: Array<{
   },
 ];
 
-export const DEMO_RESOURCES: Array<{
+export type DemoResourceDefinition = {
+  id: string;
   title: string;
   description: string;
   category: "COURSE_MATERIAL" | "BOOK_ARTICLE" | "GENERAL";
-  courseKey: DemoCourseKey | null;
+  format: "PDF" | "MARKDOWN";
+  materialType: "COURSEWARE" | "OTHER";
+  answerStatus: "NOT_APPLICABLE";
+  subjectId: string | null;
+  courseId: string | null;
   tags: string[];
   semester: string;
   fileName: string;
-  fileSize: number;
   mimeType: string;
   extractedText: string;
-}> = [
-  {
-    title: "心理学导论·第 3 章 记忆与遗忘 课件精要",
-    description:
-      "本章围绕记忆的三个阶段与艾宾浩斯遗忘曲线展开，重点讲解间隔重复与提取练习为何比反复阅读更有效。",
-    category: "COURSE_MATERIAL",
-    courseKey: "psych",
-    tags: ["记忆", "遗忘曲线", "复习策略"],
-    semester: "2026 秋季",
-    fileName: "psych-ch03-memory.pdf",
-    fileSize: 2411520,
-    mimeType: "application/pdf",
-    extractedText: `第 3 章 记忆与遗忘 课件精要
+  pageCount: number;
+};
+
+const PSYCH_MEMORY_TEXT = `第 3 章 记忆与遗忘 课件精要
 
 一、记忆的三个阶段
 记忆并不是一次完成的复制，而要经过编码、存储与提取三个环节。感觉记忆只保留极短时间，其中被注意到的信息进入短时记忆；短时记忆容量有限，大约只能同时处理四到七个组块，但通过复述与组块化可以延长停留时间。经过精细加工的信息进一步转入长时记忆，成为相对稳定的知识结构。
@@ -86,20 +139,9 @@ export const DEMO_RESOURCES: Array<{
 学习材料时，开头与结尾部分往往记得最牢，中间部分最容易被遗忘。复习时可以把重点放在中间段落，或者把长材料拆成较短单元。此外，睡眠在记忆巩固中扮演重要角色，熬夜突击后缺少睡眠，第二天提取效率会明显下降。
 
 六、本章复习建议
-学完本章后，请先不看笔记写出记忆三阶段与工作记忆容量的要点，再对照课件查漏补缺；随后尝试用一个生活中的例子解释遗忘曲线，并把下一次复习时间写进计划表。`,
-  },
-  {
-    title: "《如何高效学习》第 4 章 费曼技巧与主动回忆",
-    description:
-      "费曼技巧的四步流程与主动回忆的实证依据，附一份可以直接照做的自学清单。",
-    category: "BOOK_ARTICLE",
-    courseKey: "psych",
-    tags: ["费曼技巧", "主动回忆", "学习方法"],
-    semester: "2026 秋季",
-    fileName: "how-to-learn-ch04.epub",
-    fileSize: 1153434,
-    mimeType: "application/epub+zip",
-    extractedText: `第 4 章 费曼技巧与主动回忆
+学完本章后，请先不看笔记写出记忆三阶段与工作记忆容量的要点，再对照课件查漏补缺；随后尝试用一个生活中的例子解释遗忘曲线，并把下一次复习时间写进计划表。`;
+
+const HOW_TO_LEARN_TEXT = `第 4 章 费曼技巧与主动回忆
 
 一、为什么"看懂了"常常只是错觉
 重读教材和跟着老师思路走，会让人产生流畅感，这种流畅感很容易被误认为已经掌握。作者把这种现象称为能力错觉：当材料本身排列得很有逻辑时，读者只是认出了逻辑，却未必能在需要时独立产出。检验是否真正掌握的标准，是你能否在没有任何提示的情况下把它讲清楚。
@@ -119,20 +161,9 @@ export const DEMO_RESOURCES: Array<{
 3. 把讲稿压缩成一张抽认卡，正反面分别写问题与答案。
 4. 在当天、隔天与一周后各安排一次主动回忆，并在回忆后及时核对。
 5. 每周末挑一道综合题，限时独立完成，再根据错因回到相应小节。
-坚持这套流程，比延长每天的学习时长更能带来稳定的进步。`,
-  },
-  {
-    title: "跨专业期末周复习计划模板与时间分配方法",
-    description:
-      "适合同时准备多门跨专业课程的期末周模板：按优先级分配时间，搭配 1-3-7 复习节奏与自测缓冲日。",
-    category: "GENERAL",
-    courseKey: null,
-    tags: ["期末周", "时间管理", "跨专业"],
-    semester: "2026 秋季",
-    fileName: "exam-week-template.md",
-    fileSize: 18432,
-    mimeType: "text/markdown",
-    extractedText: `跨专业期末周复习计划模板与时间分配方法
+坚持这套流程，比延长每天的学习时长更能带来稳定的进步。`;
+
+const EXAM_WEEK_TEXT = `跨专业期末周复习计划模板与时间分配方法
 
 一、先排优先级，再排时间
 期末周最常见的失误，是平均分配时间给所有科目。建议先做一张两列清单：左列写各门课的考试时间与分值占比，右列写自己目前的掌握程度（熟练、一般、薄弱）。优先把时间投给"分值高且掌握薄弱"的科目，熟练科目只保留少量维护性复习。跨专业课程尤其要预留理解基本概念的时间，不要直接刷题。
@@ -155,9 +186,187 @@ export const DEMO_RESOURCES: Array<{
 六、可直接复制的清单
 - 我今天的三个主题块分别是什么？
 - 每块结束时，我能否合上材料说出三个要点？
-- 今天的错题属于哪类原因？明天如何针对性改进？`,
-  },
-];
+- 今天的错题属于哪类原因？明天如何针对性改进？`;
+
+/**
+ * 生成 3 页 ASCII 演示幻灯片 PDF（标准 Helvetica 字体不支持中文）。
+ */
+export async function buildDemoPdf(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const ink = rgb(0.18, 0.16, 0.14);
+  const accent = rgb(0.55, 0.42, 0.29);
+
+  const slides: Array<{ title: string; lines: string[] }> = [
+    {
+      title: "Memory & Forgetting - PSYC101",
+      lines: [
+        "Chapter 3: Memory and Forgetting (Demo Slides)",
+        "",
+        "Three stages of memory",
+        "- Encoding: information enters the memory system",
+        "- Storage: information is kept over time",
+        "- Retrieval: information is brought back when needed",
+        "",
+        "Sensory memory lasts only a moment.",
+        "Attended information moves into short-term memory.",
+        "Short-term memory holds about 4 to 7 chunks.",
+        "Elaborative processing moves it into long-term memory.",
+      ],
+    },
+    {
+      title: "Working Memory & Chunking",
+      lines: [
+        "Working memory temporarily holds and processes information.",
+        "",
+        "Novice learners fill working memory with isolated facts.",
+        "Chunking groups related items into meaningful units.",
+        "- Pair a formula with the conditions where it applies",
+        "- Group vocabulary by theme instead of alphabetical order",
+        "",
+        "Chunking lowers cognitive load and leaves room for thinking.",
+        "",
+        "Review question:",
+        "Why does chunking help when a subject is brand new to you?",
+      ],
+    },
+    {
+      title: "The Ebbinghaus Forgetting Curve",
+      lines: [
+        "Forgetting starts right after learning.",
+        "Most loss happens in the first few hours, then it slows down.",
+        "",
+        "Spaced review beats cramming:",
+        "- First review: the same day",
+        "- Second review: one or two days later",
+        "- Third review: about one week later",
+        "- Later reviews: stretch the interval gradually",
+        "",
+        "Retrieval practice (self-testing) is stronger than rereading.",
+        "Close the slides and write down the key points from memory.",
+      ],
+    },
+  ];
+
+  for (const slide of slides) {
+    const page = doc.addPage([595, 842]);
+    page.drawText(slide.title, {
+      x: 56,
+      y: 756,
+      size: 22,
+      font: bold,
+      color: accent,
+    });
+    page.drawLine({
+      start: { x: 56, y: 738 },
+      end: { x: 539, y: 738 },
+      thickness: 1,
+      color: accent,
+    });
+    let y = 700;
+    for (const line of slide.lines) {
+      if (line) {
+        page.drawText(line, { x: 56, y, size: 12, font: regular, color: ink });
+      }
+      y -= 22;
+    }
+    page.drawText("Studyroom Demo Document", {
+      x: 56,
+      y: 40,
+      size: 9,
+      font: regular,
+      color: rgb(0.55, 0.52, 0.48),
+    });
+  }
+
+  return Buffer.from(await doc.save());
+}
+
+async function buildDemoResources(): Promise<
+  Array<{
+    definition: DemoResourceDefinition;
+    buffer: Buffer;
+    fileSize: number;
+  }>
+> {
+  const pdfBuffer = await buildDemoPdf();
+  const howToLearnBuffer = Buffer.from(HOW_TO_LEARN_TEXT, "utf8");
+  const examWeekBuffer = Buffer.from(EXAM_WEEK_TEXT, "utf8");
+
+  const [howToLearnConverted, examWeekConverted] = await Promise.all([
+    convertTextDocument("MARKDOWN", howToLearnBuffer),
+    convertTextDocument("MARKDOWN", examWeekBuffer),
+  ]);
+
+  const definitions: DemoResourceDefinition[] = [
+    {
+      id: DEMO_RESOURCE_IDS.psychMemory,
+      title: "心理学导论·第 3 章 记忆与遗忘 课件精要",
+      description:
+        "本章围绕记忆的三个阶段与艾宾浩斯遗忘曲线展开，重点讲解间隔重复与提取练习为何比反复阅读更有效。",
+      category: "COURSE_MATERIAL",
+      format: "PDF",
+      materialType: "COURSEWARE",
+      answerStatus: "NOT_APPLICABLE",
+      subjectId: DEMO_SUBJECT_IDS.psych,
+      courseId: DEMO_COURSE_IDS.psych,
+      tags: ["记忆", "遗忘曲线", "复习策略"],
+      semester: "2026 秋季",
+      fileName: "psych-ch03-memory.pdf",
+      mimeType: "application/pdf",
+      extractedText: PSYCH_MEMORY_TEXT,
+      pageCount: 3,
+    },
+    {
+      id: DEMO_RESOURCE_IDS.howToLearn,
+      title: "《如何高效学习》第 4 章 费曼技巧与主动回忆",
+      description:
+        "费曼技巧的四步流程与主动回忆的实证依据，附一份可以直接照做的自学清单。",
+      category: "BOOK_ARTICLE",
+      format: "MARKDOWN",
+      materialType: "OTHER",
+      answerStatus: "NOT_APPLICABLE",
+      subjectId: DEMO_SUBJECT_IDS.psych,
+      courseId: DEMO_COURSE_IDS.psych,
+      tags: ["费曼技巧", "主动回忆", "学习方法"],
+      semester: "2026 秋季",
+      fileName: "how-to-learn-ch04.md",
+      mimeType: "text/markdown; charset=utf-8",
+      extractedText: HOW_TO_LEARN_TEXT,
+      pageCount: howToLearnConverted.pageCount,
+    },
+    {
+      id: DEMO_RESOURCE_IDS.examWeek,
+      title: "跨专业期末周复习计划模板与时间分配方法",
+      description:
+        "适合同时准备多门跨专业课程的期末周模板：按优先级分配时间，搭配 1-3-7 复习节奏与自测缓冲日。",
+      category: "GENERAL",
+      format: "MARKDOWN",
+      materialType: "OTHER",
+      answerStatus: "NOT_APPLICABLE",
+      subjectId: null,
+      courseId: null,
+      tags: ["期末周", "时间管理", "跨专业"],
+      semester: "2026 秋季",
+      fileName: "exam-week-template.md",
+      mimeType: "text/markdown; charset=utf-8",
+      extractedText: EXAM_WEEK_TEXT,
+      pageCount: examWeekConverted.pageCount,
+    },
+  ];
+
+  const buffers: Record<string, Buffer> = {
+    [DEMO_RESOURCE_IDS.psychMemory]: pdfBuffer,
+    [DEMO_RESOURCE_IDS.howToLearn]: howToLearnBuffer,
+    [DEMO_RESOURCE_IDS.examWeek]: examWeekBuffer,
+  };
+
+  return definitions.map((definition) => {
+    const buffer = buffers[definition.id];
+    return { definition, buffer, fileSize: buffer.length };
+  });
+}
 
 export type DemoResetResult = {
   userId: string;
@@ -165,95 +374,236 @@ export type DemoResetResult = {
   resourceCount: number;
 };
 
+const BASELINE_SUBJECT_IDS = DEMO_SUBJECTS.map((subject) => subject.id);
+const BASELINE_COURSE_IDS = DEMO_COURSES.map((course) => course.id);
+const BASELINE_RESOURCE_IDS = [
+  DEMO_RESOURCE_IDS.psychMemory,
+  DEMO_RESOURCE_IDS.howToLearn,
+  DEMO_RESOURCE_IDS.examWeek,
+];
+
 /**
- * 重置演示账号：清空演示账号的全部学习数据并恢复为初始的 2 门课程与 3 份资料。
- * 只操作 username 为 demo 的账号，不影响其他普通用户。
+ * 重置演示账号：清空演示账号的全部学习数据并恢复为初始的 2 个科目、
+ * 2 门课程与 3 份带真实文件的资料。只操作 username 为 demo 的账号；
+ * 基线资料行保留不删，以保护其他用户的收藏、关注与阅读进度。
  */
 export async function resetDemoData(): Promise<DemoResetResult> {
   const passwordHash = hashSync(DEMO_CREDENTIALS.password, 10);
+  const builtResources = await buildDemoResources();
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.user.findUnique({
-      where: { username: DEMO_USER_PROFILE.username },
-    });
+  await ensureStorageRoot();
+  const stageDir = stageDirFor(randomUUID());
 
-    let userId: string;
-
-    if (existing) {
-      await tx.comment.deleteMany({ where: { userId: existing.id } });
-      await tx.topic.deleteMany({ where: { userId: existing.id } });
-      await tx.studioArtifact.deleteMany({ where: { userId: existing.id } });
-      await tx.readingProgress.deleteMany({ where: { userId: existing.id } });
-      await tx.resource.deleteMany({ where: { userId: existing.id } });
-      await tx.course.deleteMany({ where: { userId: existing.id } });
-      await tx.checkIn.deleteMany({ where: { userId: existing.id } });
-
-      const updated = await tx.user.update({
-        where: { id: existing.id },
-        data: {
-          passwordHash,
-          displayName: DEMO_USER_PROFILE.displayName,
-          bio: DEMO_USER_PROFILE.bio,
-          role: DEMO_USER_PROFILE.role,
-          avatarUrl: null,
-        },
-      });
-      userId = updated.id;
-    } else {
-      const created = await tx.user.create({
-        data: {
-          username: DEMO_USER_PROFILE.username,
-          passwordHash,
-          displayName: DEMO_USER_PROFILE.displayName,
-          bio: DEMO_USER_PROFILE.bio,
-          role: DEMO_USER_PROFILE.role,
-        },
-      });
-      userId = created.id;
+  // 先把新的基线文件写入暂存目录，事务失败时旧文件不受影响
+  try {
+    for (const { definition, buffer } of builtResources) {
+      await writeStagedFile(
+        stageDir,
+        `${definition.id}/${definition.fileName}`,
+        buffer,
+      );
     }
+  } catch (error) {
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
 
-    const courseIdByKey = new Map<DemoCourseKey, string>();
-    for (const course of DEMO_COURSES) {
-      const created = await tx.course.create({
-        data: {
+  let removedResourceIds: string[] = [];
+  let result: DemoResetResult;
+
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({
+        where: { username: DEMO_USER_PROFILE.username },
+      });
+
+      let userId: string;
+
+      if (existing) {
+        userId = existing.id;
+
+        const nonBaselineResources = await tx.resource.findMany({
+          where: {
+            userId,
+            id: { notIn: BASELINE_RESOURCE_IDS },
+          },
+          select: { id: true },
+        });
+        removedResourceIds = nonBaselineResources.map((item) => item.id);
+
+        await tx.comment.deleteMany({ where: { userId } });
+        await tx.topic.deleteMany({ where: { userId } });
+        await tx.studioArtifact.deleteMany({ where: { userId } });
+        await tx.readingProgress.deleteMany({ where: { userId } });
+        await tx.checkIn.deleteMany({ where: { userId } });
+        await tx.favorite.deleteMany({ where: { userId } });
+        await tx.subjectFollow.deleteMany({ where: { userId } });
+        await tx.courseFollow.deleteMany({ where: { userId } });
+
+        await tx.resource.deleteMany({
+          where: { userId, id: { notIn: BASELINE_RESOURCE_IDS } },
+        });
+        await tx.course.deleteMany({
+          where: { userId, id: { notIn: BASELINE_COURSE_IDS } },
+        });
+        await tx.subject.deleteMany({
+          where: {
+            createdById: userId,
+            id: { notIn: BASELINE_SUBJECT_IDS },
+            courses: { none: {} },
+            resources: { none: {} },
+          },
+        });
+
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            passwordHash,
+            displayName: DEMO_USER_PROFILE.displayName,
+            bio: DEMO_USER_PROFILE.bio,
+            role: DEMO_USER_PROFILE.role,
+            avatarUrl: null,
+          },
+        });
+      } else {
+        const created = await tx.user.create({
+          data: {
+            username: DEMO_USER_PROFILE.username,
+            passwordHash,
+            displayName: DEMO_USER_PROFILE.displayName,
+            bio: DEMO_USER_PROFILE.bio,
+            role: DEMO_USER_PROFILE.role,
+          },
+        });
+        userId = created.id;
+      }
+
+      for (const subject of DEMO_SUBJECTS) {
+        const data = {
+          name: subject.name,
+          nameKey: subject.nameKey,
+          aliases: JSON.stringify(subject.aliases),
+          description: null,
+          createdById: userId,
+        };
+        await tx.subject.upsert({
+          where: { id: subject.id },
+          create: { id: subject.id, ...data },
+          update: data,
+        });
+      }
+
+      for (const course of DEMO_COURSES) {
+        const data = {
           userId,
+          subjectId: course.subjectId,
           title: course.title,
           code: course.code,
           description: course.description,
           color: course.color,
           icon: course.icon,
           semester: course.semester,
-        },
-      });
-      courseIdByKey.set(course.key, created.id);
-    }
+        };
+        await tx.course.upsert({
+          where: { id: course.id },
+          create: { id: course.id, ...data },
+          update: data,
+        });
+      }
 
-    for (const resource of DEMO_RESOURCES) {
-      await tx.resource.create({
-        data: {
+      for (const { definition, fileSize } of builtResources) {
+        const data = {
           userId,
-          courseId: resource.courseKey
-            ? (courseIdByKey.get(resource.courseKey) ?? null)
-            : null,
-          title: resource.title,
-          description: resource.description,
-          category: resource.category,
-          tags: JSON.stringify(resource.tags),
-          semester: resource.semester,
-          fileName: resource.fileName,
-          fileSize: resource.fileSize,
-          mimeType: resource.mimeType,
-          extractedText: resource.extractedText,
-        },
-      });
-    }
+          courseId: definition.courseId,
+          subjectId: definition.subjectId,
+          title: definition.title,
+          description: definition.description,
+          category: definition.category,
+          format: definition.format,
+          materialType: definition.materialType,
+          answerStatus: definition.answerStatus,
+          pageCount: definition.pageCount,
+          tags: JSON.stringify(definition.tags),
+          semester: definition.semester,
+          fileName: definition.fileName,
+          fileSize,
+          mimeType: definition.mimeType,
+          fileUrl: null,
+          extractedText: definition.extractedText,
+        };
 
-    return {
-      userId,
-      courseCount: DEMO_COURSES.length,
-      resourceCount: DEMO_RESOURCES.length,
-    };
-  });
+        await tx.resource.upsert({
+          where: { id: definition.id },
+          create: { id: definition.id, ...data },
+          update: data,
+        });
+
+        await tx.resourceAsset.deleteMany({
+          where: { resourceId: definition.id },
+        });
+        await tx.resourceAsset.create({
+          data: {
+            resourceId: definition.id,
+            kind: "DOCUMENT",
+            fileName: definition.fileName,
+            fileSize,
+            mimeType: definition.mimeType,
+            storagePath: `${definition.id}/${definition.fileName}`,
+            sortOrder: 0,
+          },
+        });
+      }
+
+      for (const subject of DEMO_SUBJECTS) {
+        await tx.subjectFollow.upsert({
+          where: {
+            userId_subjectId: { userId, subjectId: subject.id },
+          },
+          create: { userId, subjectId: subject.id },
+          update: {},
+        });
+      }
+
+      for (const course of DEMO_COURSES) {
+        await tx.courseFollow.upsert({
+          where: {
+            userId_courseId: { userId, courseId: course.id },
+          },
+          create: { userId, courseId: course.id },
+          update: {},
+        });
+      }
+
+      return {
+        userId,
+        courseCount: DEMO_COURSES.length,
+        resourceCount: builtResources.length,
+      };
+    });
+  } catch (error) {
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+
+  // 事务成功后切换文件：先删除旧目录（含非基线资源目录），再把暂存目录就位
+  try {
+    for (const resourceId of removedResourceIds) {
+      await removeResourceDir(resourceId);
+    }
+    for (const definition of builtResources.map((item) => item.definition)) {
+      await removeResourceDir(definition.id);
+      const source = path.join(stageDir, definition.id);
+      const target = getResourceDir(definition.id);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.rename(source, target);
+    }
+    await fs.rm(stageDir, { recursive: true, force: true });
+  } catch (error) {
+    console.error("[demo-data] 切换基线文件失败：", error);
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  return result;
 }
 
 /**
@@ -273,7 +623,7 @@ export async function ensureDemoData(): Promise<
     existing &&
     existing.role === DEMO_USER_PROFILE.role &&
     existing._count.courses === DEMO_COURSES.length &&
-    existing._count.resources === DEMO_RESOURCES.length
+    existing._count.resources === BASELINE_RESOURCE_IDS.length
   ) {
     return {
       userId: existing.id,

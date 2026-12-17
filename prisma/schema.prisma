@@ -26,6 +26,36 @@ enum ArtifactType {
   NOTES      // 笔记
 }
 
+enum ResourceFormat {
+  PDF
+  TXT
+  DOCX
+  MARKDOWN
+  HTML
+  IMAGES
+}
+
+enum MaterialType {
+  COURSEWARE // 课件
+  NOTES      // 笔记
+  EXERCISE   // 习题
+  EXAM       // 真题
+  ANSWER     // 答案
+  OTHER      // 拓展
+}
+
+enum AnswerStatus {
+  WITH_ANSWER
+  PARTIAL_ANSWER
+  WITHOUT_ANSWER
+  NOT_APPLICABLE
+}
+
+enum AssetKind {
+  DOCUMENT
+  IMAGE
+}
+
 model User {
   id           String   @id @default(cuid())
   username     String   @unique
@@ -44,11 +74,60 @@ model User {
   topics          Topic[]
   comments        Comment[]
   checkIns        CheckIn[]
+  subjects        Subject[]
+  subjectFollows  SubjectFollow[]
+  courseFollows   CourseFollow[]
+  favorites       Favorite[]
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  name        String
+  nameKey     String   @unique
+  aliases     String   @default("[]")
+  description String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creator   User            @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  courses   Course[]
+  resources Resource[]
+  followers SubjectFollow[]
+
+  @@index([createdById])
+}
+
+model SubjectFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId])
+  @@index([subjectId])
+}
+
+model CourseFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
 }
 
 model Course {
   id          String   @id @default(cuid())
   userId      String
+  subjectId   String?
   title       String
   code        String?
   description String?
@@ -59,20 +138,28 @@ model Course {
   updatedAt   DateTime @updatedAt
 
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   resources Resource[]
   artifacts StudioArtifact[]
   topics    Topic[]
+  followers CourseFollow[]
 
   @@index([userId])
+  @@index([subjectId])
 }
 
 model Resource {
   id            String           @id @default(cuid())
   userId        String
   courseId      String?
+  subjectId     String?
   title         String
   description   String?
   category      ResourceCategory @default(GENERAL)
+  format        ResourceFormat   @default(TXT)
+  materialType  MaterialType     @default(OTHER)
+  answerStatus  AnswerStatus     @default(NOT_APPLICABLE)
+  pageCount     Int?
   tags          String           @default("[]")
   semester      String?
   fileName      String?
@@ -85,12 +172,49 @@ model Resource {
 
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   course    Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  subject   Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   progress  ReadingProgress[]
   artifacts StudioArtifact[]
+  assets    ResourceAsset[]
+  favorites Favorite[]
 
   @@index([userId])
   @@index([courseId])
   @@index([category])
+  @@index([subjectId])
+  @@index([semester])
+  @@index([materialType])
+  @@index([answerStatus])
+  @@index([format])
+}
+
+model ResourceAsset {
+  id          String    @id @default(cuid())
+  resourceId  String
+  kind        AssetKind
+  fileName    String
+  fileSize    Int
+  mimeType    String
+  storagePath String
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  resourceId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+  @@index([resourceId])
 }
 
 model ReadingProgress {

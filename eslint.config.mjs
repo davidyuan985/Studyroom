@@ -22,6 +22,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Prisma generated client
     "src/generated/**",
+    // 复制到 public 的 PDF worker 与本地存储文件
+    "public/pdf/**",
+    "storage/**",
   ]),
 ]);
 

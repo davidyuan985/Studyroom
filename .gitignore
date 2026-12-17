@@ -37,6 +37,10 @@ prisma/*.db-*
 # generated prisma client
 /src/generated/
 
+# 本地上传文件与静态 PDF worker
+/storage/
+/public/pdf/
+
 # tooling
 .trae/
 .vercel
