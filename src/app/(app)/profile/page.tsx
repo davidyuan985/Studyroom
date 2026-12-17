@@ -1,4 +1,11 @@
-import { LogOut, School, Sparkles, Star, UploadCloud } from "lucide-react";
+import {
+  LogOut,
+  NotebookPen,
+  School,
+  Sparkles,
+  Star,
+  UploadCloud,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/actions/auth";
@@ -89,7 +96,7 @@ export default async function ProfilePage() {
         <h2 className="font-serif text-lg font-semibold text-ink">
           我的学习入口
         </h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               href: "/library?favorite=1",
@@ -102,6 +109,12 @@ export default async function ProfilePage() {
               label: "我关注的课程",
               description: "查看已关注的课程",
               icon: School,
+            },
+            {
+              href: "/notebook",
+              label: "Notebook Studio",
+              description: "生成抽认卡、测验与思维导图",
+              icon: NotebookPen,
             },
             {
               href: "/library/upload",

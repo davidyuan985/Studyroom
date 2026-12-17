@@ -4,6 +4,7 @@ import {
   FileArchive,
   FileText,
   Layers,
+  NotebookPen,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -150,6 +151,14 @@ export default async function ResourceReaderPage({
               initialCount={resource.favoriteCount}
               size="md"
             />
+
+            <Link
+              href={`/notebook?resourceId=${resource.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink transition hover:border-accent/50 hover:text-accent"
+            >
+              <NotebookPen className="h-4 w-4" aria-hidden="true" />
+              Notebook Studio
+            </Link>
 
             <div className="flex flex-wrap items-center gap-2">
               {hasAssets ? (

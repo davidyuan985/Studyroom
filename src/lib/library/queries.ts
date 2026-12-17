@@ -117,6 +117,7 @@ export type ResourceListItem = {
   isFavorite: boolean;
   favoriteCount: number;
   hasFile: boolean;
+  hasText: boolean;
 };
 
 export type ResourceFacets = {
@@ -170,6 +171,7 @@ function toListItem(row: ResourceListRow): ResourceListItem {
     isFavorite: row.favorites.length > 0,
     favoriteCount: row._count.favorites,
     hasFile: row._count.assets > 0,
+    hasText: row.extractedText.replace(/\s+/g, "").length >= 20,
   };
 }
 
