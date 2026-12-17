@@ -24,7 +24,12 @@ async function getHomeData(userId: string) {
     prisma.resource.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
-      include: { course: { select: { title: true } } },
+      include: {
+        course: { select: { id: true, title: true } },
+        subject: { select: { id: true, name: true } },
+        favorites: { where: { userId }, select: { id: true } },
+        _count: { select: { favorites: true } },
+      },
     }),
   ]);
 }
