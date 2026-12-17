@@ -241,6 +241,7 @@ model StudioArtifact {
   type       ArtifactType
   title      String
   content    String       @default("{}")
+  progress   String       @default("{}")
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
