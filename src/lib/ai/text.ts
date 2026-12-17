@@ -412,6 +412,43 @@ export function retrieveChunks(
   return scored.slice(0, limit);
 }
 
+/** 根据资料标题与章节生成 3 条可点击的快捷提问建议 */
+export function buildQuestionSuggestions(text: string, title: string): string[] {
+  const templates = [
+    (heading: string) => `「${truncateText(heading, 24)}」的核心要点是什么？`,
+    (heading: string) => `请解释「${truncateText(heading, 24)}」的主要内容。`,
+    (heading: string) => `「${truncateText(heading, 24)}」有哪些需要记住的要点？`,
+  ];
+  const suggestions: string[] = [];
+
+  const sections = detectSections(text).filter(
+    (section) => section.heading && section.sentences.length > 0,
+  );
+  for (const section of sections) {
+    if (suggestions.length >= 3 || !section.heading) break;
+    const question = templates[suggestions.length](section.heading);
+    if (!suggestions.includes(question)) suggestions.push(question);
+  }
+
+  if (suggestions.length < 3) {
+    const keywords = extractKeywords(`${title}\n${text}`, 4);
+    for (const keyword of keywords) {
+      if (suggestions.length >= 3) break;
+      const question = `资料中关于「${truncateText(keyword, 16)}」的关键要点是什么？`;
+      if (!suggestions.includes(question)) suggestions.push(question);
+    }
+  }
+
+  if (suggestions.length === 0) {
+    return [
+      "这份资料的核心要点是什么？",
+      "请帮我梳理资料中的关键概念。",
+      "请总结资料的主要内容。",
+    ];
+  }
+  return suggestions;
+}
+
 /** 从片段中挑选与问题最相关的一句作为引用摘录 */
 export function pickRelevantSentence(chunkText: string, question: string, maxLength = 120): string {
   const sentences = splitSentences(chunkText);

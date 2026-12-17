@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FavoriteButton } from "@/components/library/favorite-button";
+import { AiChatSidebar } from "@/components/reader/ai-chat-sidebar";
 import { ResourceReader } from "@/components/reader/resource-reader";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -21,6 +22,7 @@ import {
   RESOURCE_FORMAT_LABELS,
 } from "@/lib/library/labels";
 import { getResourceDetail } from "@/lib/library/queries";
+import { buildQuestionSuggestions } from "@/lib/ai/text";
 
 export const metadata = {
   title: "在线阅读 · 书房社区",
@@ -44,9 +46,10 @@ export default async function ResourceReaderPage({
     Math.max(1, resource.progress?.currentPage ?? 1),
     Math.max(1, resource.pageCount ?? 1),
   );
+  const suggestions = buildQuestionSuggestions(resource.extractedText, resource.title);
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-7xl space-y-5 px-4 py-8 pb-24 sm:px-6 sm:py-10 lg:pb-10">
       <Link
         href="/library"
         className="inline-flex items-center gap-1.5 text-sm text-ink-soft transition hover:text-accent"
@@ -55,6 +58,8 @@ export default async function ResourceReaderPage({
         返回资料库
       </Link>
 
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_370px] lg:items-start xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="min-w-0 space-y-5">
       <header className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
@@ -190,6 +195,15 @@ export default async function ResourceReaderPage({
         assets={resource.assets}
         extractedText={resource.extractedText}
       />
+        </div>
+
+        <AiChatSidebar
+          resourceId={resource.id}
+          resourceTitle={resource.title}
+          hasText={Boolean(resource.extractedText.trim())}
+          suggestions={suggestions}
+        />
+      </div>
     </div>
   );
 }

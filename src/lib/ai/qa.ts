@@ -39,6 +39,12 @@ const NO_MATCH_ANSWER =
 
 const OFFLINE_NOTICE = "未配置 AI API Key，当前使用本地离线演示回答。";
 
+function isSummaryQuestion(question: string): boolean {
+  return /核心|要点|概要|概括|总结|梳理|讲了什么|讲什么|主要内容|关键概念|全文|整体|主要讲/.test(
+    question,
+  );
+}
+
 function toHistoryMessages(history: QaHistoryItem[] | undefined): ChatMessage[] {
   if (!history || history.length === 0) return [];
   return history
@@ -137,7 +143,10 @@ export async function answerQuestion(input: {
   }
 
   const chunks = chunkText(normalizedText);
-  const matches = retrieveChunks(chunks, question, 5);
+  let matches = retrieveChunks(chunks, question, 5);
+  if (matches.length === 0 && isSummaryQuestion(question)) {
+    matches = chunks.slice(0, 4).map((chunk) => ({ chunk, score: 0 }));
+  }
   if (matches.length === 0) {
     return {
       answer: NO_MATCH_ANSWER,
