@@ -4,6 +4,8 @@
 
 面向大学生的跨专业学习资料与 AI 复习社区：把课程资料、书籍文章与零散笔记收进同一间温暖的书房，串联「找资料 → 阅读与 AI 问答 → Notebook 复习产出 → 同学互助 → 每日打卡」的完整学习闭环，并完成桌面端与移动端双端适配。
 
+**在线体验**：<https://82.157.54.32:8444/>（演示账号 `demo / demo1234`；使用自签名 HTTPS 证书，浏览器提示证书不受信任时选择「高级 → 继续访问」即可）
+
 ![首页预览](docs/screenshots/desktop-home.png)
 
 **技术栈**：Next.js 16（App Router）· React 19 · TypeScript · Tailwind CSS v4 · Prisma + SQLite · pdf.js · Zod · JWT Cookie 登录
@@ -20,7 +22,9 @@
 | 4 | 设计语言、交互动效与双端适配细节 | [设计亮点](#设计亮点) |
 | 5 | 技术架构、验证记录与提交脉络 | [技术架构](#技术架构) · [验收记录](#验收记录) |
 
-**本地体验入口**：`http://localhost:3000`（演示账号 `demo / demo1234`，首页/登录页也可点击「一键体验演示账号」）。
+**在线体验入口**：<https://82.157.54.32:8444/>（演示账号 `demo / demo1234`，登录页可点击「一键体验演示账号」）。
+
+**本地体验入口**：`http://localhost:3000`（演示账号 `demo / demo1234`）。
 
 **演示视频拍摄脚本**：见 [docs/demo-script.md](docs/demo-script.md)，按脚本录制约 3 分钟即可完整展示作品。
 
@@ -195,4 +199,6 @@ npm run dev             # 开发模式；或 npm run build && npm run start
 
 ## 部署说明
 
-本项目依赖 SQLite 与本地文件存储，适合带持久化磁盘的 Node.js 环境（如 VPS / 容器挂载卷）。如需部署到无状态托管平台，需要将数据库迁移到外部数据库、文件存储迁移到对象存储，并注入 `SESSION_SECRET` 等环境变量。详细环境变量见 [.env.example](.env.example)。
+本项目依赖 SQLite 与本地文件存储，适合带持久化磁盘的 Node.js 环境（如 VPS / 容器挂载卷）。
+
+当前在线演示部署在 2 核 4G 北京服务器：Docker 运行 Next.js 生产服务，Nginx 提供 HTTPS 反向代理，SQLite 数据库与 28 份真实资料文件挂载在持久化数据目录中。如需部署到无状态托管平台，需要将数据库迁移到外部数据库、文件存储迁移到对象存储，并注入 `SESSION_SECRET` 等环境变量。详细环境变量见 [.env.example](.env.example)。
