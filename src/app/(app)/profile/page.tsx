@@ -1,6 +1,7 @@
 import { LogOut, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/actions/auth";
+import { DemoResetButton } from "@/components/profile/demo-reset-button";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 
@@ -110,16 +111,26 @@ export default async function ProfilePage() {
           ))}
         </ul>
 
-        {isDemo ? (
-          <p className="mt-5 rounded-xl border border-line bg-paper/70 px-4 py-3 text-xs leading-relaxed text-ink-soft">
-            演示账号的示例数据重置入口即将提供；当前也可以在项目目录运行{" "}
+      </section>
+
+      {isDemo ? (
+        <section className="rounded-2xl border border-line bg-card p-6 shadow-sm sm:p-7">
+          <h2 className="font-serif text-lg font-semibold text-ink">
+            演示数据重置
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            演示账号是公共体验账号，数据可能被其他访客修改。重置会清空该账号当前的课程、资料、阅读进度、学习产物、话题、回复与打卡记录，并恢复为初始的 2 门示范课程与 3 份示例资料；普通用户的数据不受影响。
+          </p>
+          <DemoResetButton />
+          <p className="mt-3 text-xs text-ink-soft">
+            也可以在项目目录运行{" "}
             <code className="rounded bg-paper-deep px-1.5 py-0.5 font-mono text-[11px] text-ink">
               npm run demo:reset
             </code>{" "}
-            恢复初始的 2 门课程与 3 份资料。
+            完成同样的重置。
           </p>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

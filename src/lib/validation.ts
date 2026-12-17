@@ -4,6 +4,11 @@ export type AuthActionState = {
   error?: string;
 };
 
+export type DemoResetState = {
+  error?: string;
+  success?: string;
+};
+
 export const RESERVED_USERNAMES = ["demo"] as const;
 
 export function normalizeUsername(value: string) {
