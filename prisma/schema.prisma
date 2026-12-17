@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  USER
+  DEMO
+}
+
+enum ResourceCategory {
+  COURSE_MATERIAL // 课程资料
+  BOOK_ARTICLE    // 书籍文章
+  GENERAL         // 通用资料
+}
+
+enum ArtifactType {
+  FLASHCARDS // 抽认卡
+  QUIZ       // 测验
+  MINDMAP    // 思维导图
+  TIMELINE   // 时间线
+  NOTES      // 笔记
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  displayName  String
+  avatarUrl    String?
+  bio          String?
+  role         UserRole @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  courses         Course[]
+  resources       Resource[]
+  readingProgress ReadingProgress[]
+  artifacts       StudioArtifact[]
+  topics          Topic[]
+  comments        Comment[]
+  checkIns        CheckIn[]
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  code        String?
+  description String?
+  color       String   @default("#8C6A4A")
+  icon        String?
+  semester    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resources Resource[]
+  artifacts StudioArtifact[]
+  topics    Topic[]
+
+  @@index([userId])
+}
+
+model Resource {
+  id            String           @id @default(cuid())
+  userId        String
+  courseId      String?
+  title         String
+  description   String?
+  category      ResourceCategory @default(GENERAL)
+  tags          String           @default("[]")
+  semester      String?
+  fileName      String?
+  fileSize      Int?
+  mimeType      String?
+  fileUrl       String?
+  extractedText String           @default("")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  progress  ReadingProgress[]
+  artifacts StudioArtifact[]
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([category])
+}
+
+model ReadingProgress {
+  id              String   @id @default(cuid())
+  userId          String
+  resourceId      String
+  progressPercent Int      @default(0)
+  currentPage     Int?
+  lastReadAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+}
+
+model StudioArtifact {
+  id         String       @id @default(cuid())
+  userId     String
+  courseId   String?
+  resourceId String?
+  type       ArtifactType
+  title      String
+  content    String       @default("{}")
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([resourceId])
+  @@index([courseId])
+}
+
+model Topic {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String?
+  title     String
+  content   String
+  tags      String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  comments Comment[]
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  topicId   String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([topicId])
+  @@index([userId])
+}
+
+model CheckIn {
+  id        String   @id @default(cuid())
+  userId    String
+  date      String
+  minutes   Int      @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
