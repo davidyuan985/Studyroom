@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/library/http";
+import {
+  MAX_CHECKIN_MINUTES,
+  MAX_CHECKIN_NOTE_LENGTH,
+} from "./constants";
 import { getBeijingDateString } from "./date";
 import { serializeCheckin, type SerializedCheckin } from "./queries";
 import {
@@ -7,9 +11,6 @@ import {
   saveCheckinImage,
   validateCheckinImage,
 } from "./upload";
-
-export const MAX_CHECKIN_NOTE_LENGTH = 2000;
-export const MAX_CHECKIN_MINUTES = 1440;
 
 export type CheckinRawInput = {
   note?: unknown;

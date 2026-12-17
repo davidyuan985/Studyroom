@@ -7,8 +7,9 @@ import {
   matchesMagic,
 } from "@/lib/library/constants";
 import { resolveStoredPath, writeStoredFile } from "@/lib/storage";
+import { MAX_CHECKIN_IMAGE_BYTES } from "./constants";
 
-export const MAX_CHECKIN_IMAGE_BYTES = 5 * 1024 * 1024;
+export { MAX_CHECKIN_IMAGE_BYTES };
 const ALLOWED_CHECKIN_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
 
 export type ValidatedCheckinImage = {

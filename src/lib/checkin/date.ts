@@ -64,3 +64,14 @@ export function shiftDateString(dateString: string, deltaDays: number): string {
   const day = String(base.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+/** 将分钟数格式化为「X 小时 Y 分钟」 */
+export function formatStudyMinutes(totalMinutes: number): string {
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return "0 分钟";
+  const minutes = Math.round(totalMinutes);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours > 0 && rest > 0) return `${hours} 小时 ${rest} 分钟`;
+  if (hours > 0) return `${hours} 小时`;
+  return `${rest} 分钟`;
+}
