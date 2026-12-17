@@ -31,18 +31,18 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/community",
     label: "互助社区",
     icon: MessagesSquare,
-    description: "跨专业提问、话题讨论与同学回复。",
+    description: "发起话题与求资料，回复时可推荐资料并 @ 同学。",
   },
   {
     href: "/checkin",
     label: "每日打卡",
     icon: CalendarCheck,
-    description: "记录每天的学习时长与状态。",
+    description: "按北京时间打卡，记录心得与图片，可设为仅自己可见。",
   },
   {
     href: "/profile",
     label: "个人中心",
     icon: UserRound,
-    description: "管理账号信息与演示数据。",
+    description: "汇总我的收藏、阅读进度、打卡记录与今日赠语。",
   },
 ];

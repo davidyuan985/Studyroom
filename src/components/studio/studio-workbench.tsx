@@ -20,6 +20,7 @@ import {
   MATERIAL_TYPE_LABELS,
   RESOURCE_FORMAT_LABELS,
 } from "@/lib/library/labels";
+import { EmptyState } from "@/components/ui/empty-state";
 import type {
   Flashcard,
   FlashcardProgress,
@@ -753,15 +754,20 @@ export function StudioWorkbench({
       </section>
 
       {!selectedResource ? (
-        <div className="rounded-2xl border border-line bg-card p-8 text-center shadow-sm">
-          <p className="text-sm text-ink-soft">资料库中暂无可选资料，请先上传一份资料。</p>
-          <Link
-            href="/library/upload"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-deep"
-          >
-            上传资料
-          </Link>
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          title="资料库中暂无可选资料"
+          description="先上传一份带正文的资料，再回到学习台生成抽认卡、测验与思维导图。"
+          className="bg-card shadow-sm"
+          action={
+            <Link
+              href="/library/upload"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-deep"
+            >
+              上传资料
+            </Link>
+          }
+        />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-4">

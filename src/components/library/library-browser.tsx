@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, School } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Library, Loader2, Plus, School } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { DEFAULT_PAGE_SIZE } from "@/lib/library/constants";
 import type {
   CourseDto,
@@ -229,39 +230,39 @@ export function LibraryBrowser({
       </div>
 
       {data.items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-card/70 p-10 text-center">
-          <p className="font-serif text-lg font-semibold text-ink">
-            没有找到符合条件的资料
-          </p>
-          <p className="mt-1.5 text-sm text-ink-soft">
-            可以调整筛选条件，或者上传第一份资料分享给社区。
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
-            <button
-              type="button"
-              onClick={() => {
-                setKeyword("");
-                applyFilters({
-                  materialType: [],
-                  answerStatus: [],
-                  format: [],
-                  favorite: false,
-                  page: 1,
-                  pageSize: filters.pageSize,
-                });
-              }}
-              className="rounded-xl border border-line px-4 py-2 text-ink transition hover:border-accent/50 hover:text-accent"
-            >
-              重置筛选
-            </button>
-            <Link
-              href="/library/upload"
-              className="rounded-xl bg-accent px-4 py-2 font-medium text-white transition hover:bg-accent-deep"
-            >
-              上传第一份资料
-            </Link>
-          </div>
-        </div>
+        <EmptyState
+          icon={Library}
+          title="没有找到符合条件的资料"
+          description="可以调整筛选条件，或者上传第一份资料分享给社区。"
+          className="bg-card/70"
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setKeyword("");
+                  applyFilters({
+                    materialType: [],
+                    answerStatus: [],
+                    format: [],
+                    favorite: false,
+                    page: 1,
+                    pageSize: filters.pageSize,
+                  });
+                }}
+                className="rounded-xl border border-line px-4 py-2 text-ink transition hover:border-accent/50 hover:text-accent"
+              >
+                重置筛选
+              </button>
+              <Link
+                href="/library/upload"
+                className="rounded-xl bg-accent px-4 py-2 font-medium text-white transition hover:bg-accent-deep"
+              >
+                上传第一份资料
+              </Link>
+            </div>
+          }
+        />
       ) : (
         <div
           className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${

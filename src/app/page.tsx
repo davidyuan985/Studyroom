@@ -266,7 +266,7 @@ export default async function HomePage() {
                 },
                 {
                   title: "预提取正文",
-                  desc: "每份资料都准备好了正文文本，后续阅读器、摘要与 AI 复习可直接使用。",
+                  desc: "每份资料都准备好了正文文本，可直接用于阅读器、AI 问答与 Notebook Studio 学习台。",
                 },
               ].map((item) => (
                 <div

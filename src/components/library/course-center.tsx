@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CourseDto, SubjectDto } from "@/lib/library/queries";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FollowButton } from "./follow-button";
 
 const FOLLOWED_SUBJECTS = "__followed__";
@@ -643,15 +644,12 @@ export function CourseCenter({
       </div>
 
       {courses.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-card/70 p-10 text-center">
-          <BookOpen className="mx-auto h-8 w-8 text-accent/70" aria-hidden="true" />
-          <p className="mt-3 font-serif text-lg font-semibold text-ink">
-            还没有符合条件的课程
-          </p>
-          <p className="mt-1.5 text-sm text-ink-soft">
-            可以调整筛选条件，或新建一门课程。
-          </p>
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          title="还没有符合条件的课程"
+          description="可以调整筛选条件，或新建一门课程。"
+          className="bg-card/70"
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="course-grid">
           {courses.map((course) => (
