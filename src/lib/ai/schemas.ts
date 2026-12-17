@@ -380,7 +380,13 @@ export function normalizeQuiz(raw: unknown): QuizQuestion[] {
       (Array.isArray(item.choices) && item.choices.length > 0);
     const isShortType =
       rawType === "short" || rawType === "short_answer" || rawType === "essay";
-    const isSingle = !isShortType && (hasOptions || rawType === "single" || rawType === "");
+    const isSingleType =
+      rawType === "single" ||
+      rawType === "single_choice" ||
+      rawType === "single-choice" ||
+      rawType === "choice" ||
+      rawType === "mcq";
+    const isSingle = !isShortType && (hasOptions || isSingleType);
 
     const normalized = isSingle
       ? normalizeSingleQuestion(item, id)
