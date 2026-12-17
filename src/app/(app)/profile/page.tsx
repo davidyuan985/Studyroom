@@ -1,4 +1,5 @@
-import { LogOut, Sparkles } from "lucide-react";
+import { LogOut, School, Sparkles, Star, UploadCloud } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/actions/auth";
 import { DemoResetButton } from "@/components/profile/demo-reset-button";
@@ -85,6 +86,55 @@ export default async function ProfilePage() {
       </section>
 
       <section className="rounded-2xl border border-line bg-card p-6 shadow-sm sm:p-7">
+        <h2 className="font-serif text-lg font-semibold text-ink">
+          我的学习入口
+        </h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              href: "/library?favorite=1",
+              label: "我的收藏",
+              description: "查看收藏过的资料",
+              icon: Star,
+            },
+            {
+              href: "/library/courses?followed=1",
+              label: "我关注的课程",
+              description: "查看已关注的课程",
+              icon: School,
+            },
+            {
+              href: "/library/upload",
+              label: "上传资料",
+              description: "分享文档或图片组",
+              icon: UploadCloud,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex items-start gap-3 rounded-xl border border-line bg-paper/50 p-4 transition hover:border-accent/40 hover:bg-card hover:shadow-sm"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-paper-deep text-accent transition group-hover:bg-accent group-hover:text-white">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink">
+                    {item.label}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-ink-soft">
+                    {item.description}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-card p-6 shadow-sm sm:p-7">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-3 py-1 text-xs font-medium text-accent-deep">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           即将上线
@@ -119,7 +169,7 @@ export default async function ProfilePage() {
             演示数据重置
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            演示账号是公共体验账号，数据可能被其他访客修改。重置会清空该账号当前的课程、资料、阅读进度、学习产物、话题、回复与打卡记录，并恢复为初始的 2 门示范课程与 3 份示例资料；普通用户的数据不受影响。
+            演示账号是公共体验账号，数据可能被其他访客修改。重置会清空该账号当前的课程、上传的资料及文件、收藏、关注、阅读进度、学习产物、话题、回复与打卡记录，并恢复为初始的 2 个科目、2 门示范课程与 3 份带真实文件的示例资料；普通用户的数据（包括对示范资料的收藏、阅读进度与关注）不受影响。
           </p>
           <DemoResetButton />
           <p className="mt-3 text-xs text-ink-soft">
