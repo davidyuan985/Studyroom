@@ -1,17 +1,21 @@
 import type { CurrentUser } from "@/lib/auth";
+import { getUnreadNotificationCount } from "@/lib/community/queries";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
-export function AppShell({
+export async function AppShell({
   user,
   children,
 }: {
   user: CurrentUser | null;
   children: React.ReactNode;
 }) {
+  const unreadCount = user ? await getUnreadNotificationCount(user.id) : 0;
+
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader
+        unreadCount={unreadCount}
         user={
           user
             ? {

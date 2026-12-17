@@ -7,10 +7,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { DemoLoginButton } from "@/components/auth/demo-login-button";
+import { AnnouncementBanner } from "@/components/home/announcement-banner";
 import { CourseCard } from "@/components/home/course-card";
 import { ResourceCard } from "@/components/home/resource-card";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth";
+import { listActiveAnnouncements } from "@/lib/community/queries";
 import { NAV_ITEMS } from "@/lib/nav";
 import { prisma } from "@/lib/prisma";
 
@@ -36,7 +38,10 @@ async function getHomeData(userId: string) {
 
 export default async function HomePage() {
   const user = await getCurrentUser();
-  const data = user ? await getHomeData(user.id) : null;
+  const [data, announcements] = await Promise.all([
+    user ? getHomeData(user.id) : Promise.resolve(null),
+    listActiveAnnouncements(2),
+  ]);
   const courses = data?.[0] ?? [];
   const resources = data?.[1] ?? [];
 
@@ -108,6 +113,8 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+
+      <AnnouncementBanner items={announcements} />
 
       {/* 五个模块入口 */}
       <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6">

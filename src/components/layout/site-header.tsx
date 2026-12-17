@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, LogOut, Menu, X } from "lucide-react";
+import { Bell, BookOpen, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -13,12 +13,19 @@ export type HeaderUser = {
   role: "USER" | "DEMO";
 };
 
-export function SiteHeader({ user }: { user: HeaderUser | null }) {
+export function SiteHeader({
+  user,
+  unreadCount = 0,
+}: {
+  user: HeaderUser | null;
+  unreadCount?: number;
+}) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
+  const hasUnread = unreadCount > 0;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur">
@@ -59,6 +66,23 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
           {user ? (
             <>
               <Link
+                href="/notifications"
+                aria-label={
+                  hasUnread ? `消息通知，${unreadCount} 条未读` : "消息通知"
+                }
+                aria-current={isActive("/notifications") ? "page" : undefined}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-ink-soft transition hover:border-accent/50 hover:text-accent ${
+                  isActive("/notifications") ? "text-accent" : ""
+                }`}
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                {hasUnread ? (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
+              <Link
                 href="/profile"
                 className="flex items-center gap-2 rounded-full border border-line bg-card py-1.5 pl-1.5 pr-3 text-sm text-ink transition hover:border-accent/50"
               >
@@ -95,20 +119,38 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
           )}
         </div>
 
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-card text-ink transition hover:border-accent/50 md:hidden"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav"
-          aria-label={menuOpen ? "关闭菜单" : "打开菜单"}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          {user ? (
+            <Link
+              href="/notifications"
+              aria-label={
+                hasUnread ? `消息通知，${unreadCount} 条未读` : "消息通知"
+              }
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-card text-ink-soft transition hover:border-accent/50 hover:text-accent"
+            >
+              <Bell className="h-5 w-5" aria-hidden="true" />
+              {hasUnread ? (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-card text-ink transition hover:border-accent/50 md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            aria-label={menuOpen ? "关闭菜单" : "打开菜单"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {menuOpen ? (
@@ -141,7 +183,23 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
 
           <div className="mt-3 border-t border-line pt-3">
             {user ? (
-              <div className="flex items-center justify-between gap-3">
+              <div className="space-y-3">
+                <Link
+                  href="/notifications"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-ink-soft transition hover:bg-paper-deep/70 hover:text-ink"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bell className="h-4 w-4" aria-hidden="true" />
+                    消息通知
+                  </span>
+                  {hasUnread ? (
+                    <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount} 条未读
+                    </span>
+                  ) : null}
+                </Link>
+                <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
                 <Link
                   href="/profile"
                   onClick={() => setMenuOpen(false)}
@@ -161,6 +219,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
                     退出登录
                   </button>
                 </form>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
