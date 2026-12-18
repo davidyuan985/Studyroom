@@ -21,12 +21,17 @@ function parseHistory(raw: unknown): QaHistoryItem[] | undefined {
   return items.slice(-6);
 }
 
+function parseCurrentPage(raw: unknown, pageCount: number): number | undefined {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) return undefined;
+  return Math.min(raw, Math.max(1, pageCount));
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireApiUser();
+    const user = await requireApiUser();
     const { id } = await params;
 
     const body: unknown = await request.json().catch(() => null);
@@ -43,18 +48,22 @@ export async function POST(
 
     const resource = await prisma.resource.findUnique({
       where: { id },
-      select: { id: true, title: true, extractedText: true },
+      select: { id: true, title: true, extractedText: true, pageCount: true },
     });
     if (!resource) throw new ApiError(404, "资料不存在");
     if (!resource.extractedText.trim()) {
       throw new ApiError(400, "该资料暂无可用于问答的正文内容");
     }
 
+    const pageCount = Math.max(1, resource.pageCount ?? 1);
     const result = await answerQuestion({
       resourceTitle: resource.title,
       text: resource.extractedText,
       question,
       history: parseHistory(record.history),
+      userId: user.id,
+      currentPage: parseCurrentPage(record.currentPage, pageCount),
+      pageCount,
     });
 
     return json(result);

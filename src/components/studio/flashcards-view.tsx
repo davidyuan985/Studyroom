@@ -2,6 +2,7 @@
 
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { RichContent } from "@/components/content/rich-content";
 import type { Flashcard } from "@/lib/ai/schemas";
 
 export function FlashcardsView({
@@ -73,10 +74,13 @@ export function FlashcardsView({
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-1 items-center justify-center py-5">
-                <p className="text-center font-serif text-lg font-medium leading-relaxed text-ink sm:text-xl">
-                  {current.front}
-                </p>
+              <div className="flex w-full flex-1 items-center justify-center overflow-y-auto py-5">
+                <RichContent
+                  content={current.front}
+                  compact
+                  align="center"
+                  className="w-full font-serif text-lg font-medium leading-relaxed text-ink sm:text-xl"
+                />
               </div>
               <p className="flex items-center justify-center gap-1.5 text-xs text-ink-soft">
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -98,10 +102,13 @@ export function FlashcardsView({
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-1 items-center justify-center overflow-y-auto py-5">
-                <p className="text-center text-sm leading-relaxed text-ink sm:text-base">
-                  {current.back}
-                </p>
+              <div className="flex w-full flex-1 items-center justify-center overflow-y-auto py-5">
+                <RichContent
+                  content={current.back}
+                  compact
+                  align="center"
+                  className="w-full text-sm leading-relaxed text-ink sm:text-base"
+                />
               </div>
               <p className="text-center text-xs text-ink-soft">再次点击返回问题面</p>
             </div>

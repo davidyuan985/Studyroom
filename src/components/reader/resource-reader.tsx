@@ -12,7 +12,7 @@ import { ImageGroupViewer } from "./image-group-viewer";
 import { PdfViewer } from "./pdf-viewer";
 import { TextViewer } from "./text-viewer";
 
-type ReaderFormat = "PDF" | "TXT" | "DOCX" | "MARKDOWN" | "HTML" | "IMAGES";
+export type ReaderFormat = "PDF" | "TXT" | "DOCX" | "MARKDOWN" | "HTML" | "IMAGES";
 
 type ResourceReaderProps = {
   resourceId: string;
@@ -21,6 +21,7 @@ type ResourceReaderProps = {
   initialPage: number;
   assets: ResourceAssetDto[];
   extractedText: string;
+  onPageChange?: (page: number) => void;
 };
 
 export function ResourceReader({
@@ -30,6 +31,7 @@ export function ResourceReader({
   initialPage,
   assets,
   extractedText,
+  onPageChange,
 }: ResourceReaderProps) {
   const safeInitial = Math.min(Math.max(1, initialPage), Math.max(1, pageCount));
   const [page, setPage] = useState(safeInitial);
@@ -43,6 +45,15 @@ export function ResourceReader({
   const [saveError, setSaveError] = useState<string | null>(null);
   const hasInteractedRef = useRef(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const onPageChangeRef = useRef(onPageChange);
+
+  useEffect(() => {
+    onPageChangeRef.current = onPageChange;
+  }, [onPageChange]);
+
+  useEffect(() => {
+    onPageChangeRef.current?.(page);
+  }, [page]);
 
   const saveProgress = useCallback(
     async (target: number) => {

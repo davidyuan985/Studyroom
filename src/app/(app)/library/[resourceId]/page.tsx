@@ -10,8 +10,7 @@ import {
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FavoriteButton } from "@/components/library/favorite-button";
-import { AiChatSidebar } from "@/components/reader/ai-chat-sidebar";
-import { ResourceReader } from "@/components/reader/resource-reader";
+import { ReaderWorkspace } from "@/components/reader/reader-workspace";
 import { getCurrentUser } from "@/lib/auth";
 import {
   RESOURCE_CATEGORY_LABELS,
@@ -59,9 +58,18 @@ export default async function ResourceReaderPage({
         返回资料库
       </Link>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_370px] lg:items-start xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="min-w-0 space-y-5">
-      <header className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+      <ReaderWorkspace
+        resourceId={resource.id}
+        title={resource.title}
+        format={resource.format}
+        pageCount={resource.pageCount ?? 1}
+        initialPage={initialPage}
+        assets={resource.assets}
+        extractedText={resource.extractedText}
+        suggestions={suggestions}
+        hasText={Boolean(resource.extractedText.trim())}
+        header={
+          <header className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -194,25 +202,9 @@ export default async function ResourceReaderPage({
             </div>
           </div>
         </div>
-      </header>
-
-      <ResourceReader
-        resourceId={resource.id}
-        format={resource.format}
-        pageCount={resource.pageCount ?? 1}
-        initialPage={initialPage}
-        assets={resource.assets}
-        extractedText={resource.extractedText}
+          </header>
+        }
       />
-        </div>
-
-        <AiChatSidebar
-          resourceId={resource.id}
-          resourceTitle={resource.title}
-          hasText={Boolean(resource.extractedText.trim())}
-          suggestions={suggestions}
-        />
-      </div>
     </div>
   );
 }

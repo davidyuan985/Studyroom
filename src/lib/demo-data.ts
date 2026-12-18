@@ -18,6 +18,7 @@ import {
   LOCAL_SUBJECTS,
   isLocalResourceId,
 } from "./local-materials";
+import { buildDemoArtifactRows, DEMO_PRESET_ARTIFACT_IDS } from "./demo-artifacts";
 
 export const DEMO_CREDENTIALS = {
   username: "demo",
@@ -110,7 +111,8 @@ function baselineCreatedAt(index: number): Date {
 
 /**
  * 重置演示账号：清空演示账号的全部学习数据并恢复为初始的 4 个科目、
- * 7 门课程与 107 份真实学习资料（Bookroom 预导入 + 本地学习资料补充）。
+ * 7 门课程与 107 份预置大学跨专业真实学习资料，同时重新预置 2 份代表性资料的
+ * Notebook 学习产物（抽认卡、随堂测验、思维导图、时间线与示范笔记）。
  * 只操作 username 为 demo 的账号；基线资料行与文件保留不删，以保护其他用户的收藏、关注与阅读进度。
  */
 export async function resetDemoData(): Promise<DemoResetResult> {
@@ -268,6 +270,31 @@ export async function resetDemoData(): Promise<DemoResetResult> {
       });
     }
 
+    for (const artifact of buildDemoArtifactRows(DEMO_RESOURCES)) {
+      await tx.studioArtifact.upsert({
+        where: { id: artifact.id },
+        create: {
+          id: artifact.id,
+          userId,
+          resourceId: artifact.resourceId,
+          courseId: artifact.courseId,
+          type: artifact.type,
+          title: artifact.title,
+          content: artifact.content,
+          progress: artifact.progress,
+        },
+        update: {
+          userId,
+          resourceId: artifact.resourceId,
+          courseId: artifact.courseId,
+          type: artifact.type,
+          title: artifact.title,
+          content: artifact.content,
+          progress: artifact.progress,
+        },
+      });
+    }
+
     for (const subject of DEMO_SUBJECTS) {
       await tx.subjectFollow.upsert({
         where: {
@@ -333,11 +360,21 @@ export async function ensureDemoData(): Promise<
     },
   });
 
+  const presetArtifactCount = existing
+    ? await prisma.studioArtifact.count({
+        where: {
+          userId: existing.id,
+          id: { in: DEMO_PRESET_ARTIFACT_IDS },
+        },
+      })
+    : 0;
+
   if (
     existing &&
     existing.role === DEMO_USER_PROFILE.role &&
     existing._count.courses === DEMO_COURSES.length &&
-    existing._count.resources === BASELINE_RESOURCE_IDS.length
+    existing._count.resources === BASELINE_RESOURCE_IDS.length &&
+    presetArtifactCount === DEMO_PRESET_ARTIFACT_IDS.length
   ) {
     return {
       userId: existing.id,

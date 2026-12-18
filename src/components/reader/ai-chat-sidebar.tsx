@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { RichContent } from "@/components/content/rich-content";
 
 type QaCitation = {
   index: number;
@@ -28,6 +29,7 @@ type ChatMessage = {
   citations?: QaCitation[];
   notice?: string;
   mode?: ChatMode;
+  followUps?: string[];
 };
 
 type AiConfig = {
@@ -46,23 +48,6 @@ const FALLBACK_QUESTIONS = [
 
 function createMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function renderAnswerContent(content: string) {
-  const parts = content.split(/(\[\d+\])/g);
-  return parts.map((part, index) => {
-    if (/^\[\d+\]$/.test(part)) {
-      return (
-        <span
-          key={`${part}-${index}`}
-          className="mx-0.5 inline-flex items-center rounded bg-accent/10 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-accent-deep"
-        >
-          {part}
-        </span>
-      );
-    }
-    return <span key={`text-${index}`}>{part}</span>;
-  });
 }
 
 function ModeBadge({ mode, config }: { mode: ChatMode | null; config: AiConfig | null }) {
@@ -102,6 +87,8 @@ type ChatPanelProps = {
   mode: ChatMode | null;
   config: AiConfig | null;
   maxQuestionChars: number;
+  currentPage?: number;
+  pageCount?: number;
   onClose?: () => void;
 };
 
@@ -119,6 +106,8 @@ function ChatPanel({
   mode,
   config,
   maxQuestionChars,
+  currentPage,
+  pageCount,
   onClose,
 }: ChatPanelProps) {
   const endRef = useRef<HTMLDivElement>(null);
@@ -126,6 +115,19 @@ function ChatPanel({
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, loading]);
+
+  const safePageCount =
+    typeof pageCount === "number" && Number.isFinite(pageCount) && pageCount >= 1
+      ? Math.floor(pageCount)
+      : null;
+  const safeCurrentPage =
+    safePageCount !== null &&
+    typeof currentPage === "number" &&
+    Number.isFinite(currentPage) &&
+    currentPage >= 1
+      ? Math.min(Math.floor(currentPage), safePageCount)
+      : null;
+  const lastAssistantId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
 
   const offlineHint =
     mode === "offline"
@@ -147,6 +149,14 @@ function ChatPanel({
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="font-serif text-base font-semibold text-ink">资料问答</h2>
               <ModeBadge mode={mode} config={config} />
+              {safeCurrentPage !== null && safePageCount !== null ? (
+                <span
+                  data-current-page-badge="true"
+                  className="inline-flex items-center rounded-full bg-paper-deep px-2 py-0.5 text-[11px] font-medium text-ink-soft"
+                >
+                  第 {safeCurrentPage} / {safePageCount} 页 · 优先结合当前页
+                </span>
+              ) : null}
             </div>
             <p className="mt-0.5 truncate text-[11px] text-ink-soft" title={resourceTitle}>
               {resourceTitle}
@@ -232,9 +242,10 @@ function ChatPanel({
                         {message.notice}
                       </div>
                     ) : null}
-                    <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-                      {renderAnswerContent(message.content)}
-                    </div>
+                    <RichContent
+                      content={message.content}
+                      className="break-words text-sm leading-relaxed text-ink"
+                    />
 
                     {message.citations && message.citations.length > 0 ? (
                       <div
@@ -260,6 +271,35 @@ function ChatPanel({
                             </div>
                           </div>
                         ))}
+                      </div>
+                    ) : null}
+
+                    {message.id === lastAssistantId &&
+                    !loading &&
+                    message.followUps &&
+                    message.followUps.length > 0 ? (
+                      <div
+                        data-chat-follow-ups="true"
+                        className="mt-3 space-y-1.5 border-t border-line/80 pt-2.5"
+                      >
+                        <p className="flex items-center gap-1 text-[11px] font-medium text-ink-soft">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          继续追问
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {message.followUps.map((question) => (
+                            <button
+                              key={question}
+                              type="button"
+                              onClick={() => onSend(question)}
+                              disabled={loading}
+                              data-follow-up-question="true"
+                              className="rounded-full border border-line bg-card px-2.5 py-1.5 text-left text-[11px] leading-relaxed text-ink transition hover:border-accent/40 hover:bg-paper hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {question}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ) : null}
                   </div>
@@ -342,11 +382,15 @@ export function AiChatSidebar({
   resourceTitle,
   hasText,
   suggestions = FALLBACK_QUESTIONS,
+  currentPage,
+  pageCount,
 }: {
   resourceId: string;
   resourceTitle: string;
   hasText: boolean;
   suggestions?: string[];
+  currentPage?: number;
+  pageCount?: number;
 }) {
   const [config, setConfig] = useState<AiConfig | null>(null);
   const [mode, setMode] = useState<ChatMode | null>(null);
@@ -414,7 +458,7 @@ export function AiChatSidebar({
       const response = await fetch(`/api/resources/${resourceId}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history }),
+        body: JSON.stringify({ question, history, currentPage }),
       });
       const data = (await response.json().catch(() => null)) as
         | {
@@ -422,6 +466,7 @@ export function AiChatSidebar({
             citations?: unknown;
             notice?: unknown;
             mode?: unknown;
+            followUps?: unknown;
             error?: unknown;
           }
         | null;
@@ -442,6 +487,12 @@ export function AiChatSidebar({
               typeof item.index === "number",
           )
         : [];
+      const followUps = Array.isArray(data?.followUps)
+        ? (data.followUps as unknown[])
+            .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+            .map((item) => item.trim())
+            .slice(0, 3)
+        : [];
       const assistantMessage: ChatMessage = {
         id: createMessageId(),
         role: "assistant",
@@ -449,6 +500,7 @@ export function AiChatSidebar({
         citations,
         notice: typeof data?.notice === "string" ? data.notice : undefined,
         mode: answerMode,
+        followUps: followUps.length > 0 ? followUps : undefined,
       };
 
       setMessages((previous) => [...previous, assistantMessage]);
@@ -486,6 +538,8 @@ export function AiChatSidebar({
     mode,
     config,
     maxQuestionChars,
+    currentPage,
+    pageCount,
   };
 
   return (

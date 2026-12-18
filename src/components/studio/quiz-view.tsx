@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Lightbulb, RotateCcw, XCircle } from "lucide-react";
 import { useState } from "react";
+import { RichContent } from "@/components/content/rich-content";
 import type { QuizQuestion, QuizResponse } from "@/lib/ai/schemas";
 
 function normalizeShortAnswer(value: string): string {
@@ -146,9 +147,12 @@ export function QuizView({
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-sm font-medium leading-relaxed text-ink">
-                    {question.question}
-                  </p>
+                  <RichContent
+                    content={question.question}
+                    compact
+                    inline
+                    className="text-sm font-medium leading-relaxed text-ink"
+                  />
                 </div>
               </div>
 
@@ -187,7 +191,12 @@ export function QuizView({
                           >
                             {letter}
                           </span>
-                          <span className="min-w-0">{option}</span>
+                          <RichContent
+                            content={option}
+                            compact
+                            inline
+                            className="min-w-0 text-sm leading-relaxed"
+                          />
                         </button>
                       );
                     })}
@@ -242,24 +251,36 @@ export function QuizView({
                       )}
                       {saved.correct ? "回答正确" : "回答错误"}
                     </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+                    <div className="mt-1.5 flex flex-wrap items-baseline gap-1 text-xs leading-relaxed text-ink-soft">
                       <span className="font-medium text-ink">
                         {isSingle ? "正确答案：" : "参考答案："}
                       </span>
-                      {isSingle
-                        ? `${question.answer}. ${
-                            question.options[question.answer.charCodeAt(0) - 65] ?? ""
-                          }`
-                        : question.answer}
-                    </p>
+                      <RichContent
+                        content={
+                          isSingle
+                            ? `${question.answer}. ${
+                                question.options[question.answer.charCodeAt(0) - 65] ?? ""
+                              }`
+                            : question.answer
+                        }
+                        compact
+                        inline
+                        className="text-xs leading-relaxed text-ink-soft"
+                      />
+                    </div>
                     {question.explanation ? (
-                      <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft">
+                      <div className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft">
                         <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                        <span>
+                        <div className="min-w-0 flex-1">
                           <span className="font-medium text-ink">解析：</span>
-                          {question.explanation}
-                        </span>
-                      </p>
+                          <RichContent
+                            content={question.explanation}
+                            compact
+                            inline
+                            className="text-xs leading-relaxed text-ink-soft"
+                          />
+                        </div>
+                      </div>
                     ) : null}
                     <button
                       type="button"

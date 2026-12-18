@@ -11,6 +11,7 @@ import {
   type AiRuntimeConfig,
   type ChatMessage,
 } from "./provider";
+import { acquireOnlineAiSlot } from "./rate-limit";
 import {
   ArtifactValidationError,
   extractJson,
@@ -118,6 +119,7 @@ export async function generateStudioContent(input: {
   text: string;
   type: StudioType;
   config?: AiRuntimeConfig;
+  userId?: string;
 }): Promise<StudioGenerationResult> {
   if (input.type === "NOTES") {
     return { content: normalizeNoteContent({ text: "" }), mode: "offline" };
@@ -139,20 +141,51 @@ export async function generateStudioContent(input: {
     return { content, mode: "offline", notice: OFFLINE_STUDIO_NOTICE };
   }
 
+  const gate = acquireOnlineAiSlot(input.userId);
+  if (!gate.allowed) {
+    const content = generateOfflineContent({
+      resourceId: input.resourceId,
+      resourceTitle: input.resourceTitle,
+      text: input.text,
+      type,
+    });
+    return { content, mode: "offline", notice: gate.notice };
+  }
+
+  try {
+    return await generateOnlineStudioContent({
+      resourceId: input.resourceId,
+      resourceTitle: input.resourceTitle,
+      text: input.text,
+      type,
+      config,
+    });
+  } finally {
+    gate.release();
+  }
+}
+
+async function generateOnlineStudioContent(input: {
+  resourceId: string;
+  resourceTitle: string;
+  text: string;
+  type: AiGeneratableType;
+  config: AiRuntimeConfig;
+}): Promise<StudioGenerationResult> {
   const messages = buildMessages({
     resourceTitle: input.resourceTitle,
     text: input.text,
-    type,
-    contextChars: config.contextChars,
+    type: input.type,
+    contextChars: input.config.contextChars,
   });
 
   const tryOnline = async (): Promise<{ content: StudioContent; raw: string }> => {
     const raw = await requestChatCompletion(messages, {
-      config,
+      config: input.config,
       temperature: 0.2,
     });
     const parsed = extractJson(raw);
-    const content = validateArtifactContent(type, parsed);
+    const content = validateArtifactContent(input.type, parsed);
     return { content, raw };
   };
 
@@ -166,7 +199,7 @@ export async function generateStudioContent(input: {
         resourceId: input.resourceId,
         resourceTitle: input.resourceTitle,
         text: input.text,
-        type,
+        type: input.type,
       });
       return {
         content,
@@ -188,10 +221,10 @@ export async function generateStudioContent(input: {
       ];
       try {
         const raw = await requestChatCompletion(retryMessages, {
-          config,
+          config: input.config,
           temperature: 0,
         });
-        const content = validateArtifactContent(type, extractJson(raw));
+        const content = validateArtifactContent(input.type, extractJson(raw));
         return { content, mode: "online" };
       } catch (retryError) {
         if (retryError instanceof AiProviderError) {
@@ -203,7 +236,7 @@ export async function generateStudioContent(input: {
           resourceId: input.resourceId,
           resourceTitle: input.resourceTitle,
           text: input.text,
-          type,
+          type: input.type,
         });
         return {
           content,
@@ -218,7 +251,7 @@ export async function generateStudioContent(input: {
       resourceId: input.resourceId,
       resourceTitle: input.resourceTitle,
       text: input.text,
-      type,
+      type: input.type,
     });
     return {
       content,

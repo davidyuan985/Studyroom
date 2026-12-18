@@ -1,4 +1,4 @@
-// 由 Bookroom 书房项目预导入的真实学习资料基线（自动生成，请勿手动修改）。
+// 预置大学跨专业真实学习资料基线（自动生成，请勿手动修改）。
 // 文件位于 storage/uploads/<resourceId>/<fileName>，不随 Git 提交。
 
 export type BaselineSubject = {

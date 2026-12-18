@@ -1,7 +1,8 @@
 "use client";
 
-import { Loader2, NotebookPen, Save } from "lucide-react";
+import { Eye, Loader2, NotebookPen, Pencil, Save } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { RichContent } from "@/components/content/rich-content";
 import type { StudioArtifactDto } from "./types";
 
 function getStoredNoteText(artifact: StudioArtifactDto | null): string {
@@ -23,6 +24,9 @@ export function NoteEditor({
 }) {
   const initialText = getStoredNoteText(artifact);
   const [text, setText] = useState(initialText);
+  const [viewMode, setViewMode] = useState<"preview" | "edit">(
+    initialText.trim().length > 0 ? "preview" : "edit",
+  );
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +37,20 @@ export function NoteEditor({
   const latestTextRef = useRef(initialText);
   const savedTextRef = useRef(initialText);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     artifactRef.current = artifact;
     onSavedRef.current = onSaved;
   }, [artifact, onSaved]);
+
+  useEffect(() => {
+    if (viewMode !== "edit") return;
+    const frame = requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [viewMode]);
 
   useEffect(
     () => () => {
@@ -136,28 +149,66 @@ export function NoteEditor({
             <p className="mt-0.5 text-[11px] text-ink-soft">随时记录，自动保存</p>
           </div>
         </div>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-            status === "error"
-              ? "bg-danger/10 text-danger"
-              : status === "saved" && !dirty
-                ? "bg-sage/15 text-[#4f6f5e]"
-                : dirty
-                  ? "bg-gold/25 text-[#7a5c22]"
-                  : "bg-paper-deep text-ink-soft"
-          }`}
-          data-note-status={status}
-        >
-          {status === "saving"
-            ? "保存中…"
-            : status === "error"
-              ? "保存失败"
-              : status === "saved" && !dirty
-                ? `已保存${savedAt ? ` ${savedAt.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : ""}`
-                : dirty
-                  ? "有未保存修改"
-                  : "编辑后自动保存"}
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+              status === "error"
+                ? "bg-danger/10 text-danger"
+                : status === "saved" && !dirty
+                  ? "bg-sage/15 text-[#4f6f5e]"
+                  : dirty
+                    ? "bg-gold/25 text-[#7a5c22]"
+                    : "bg-paper-deep text-ink-soft"
+            }`}
+            data-note-status={status}
+          >
+            {status === "saving"
+              ? "保存中…"
+              : status === "error"
+                ? "保存失败"
+                : status === "saved" && !dirty
+                  ? `已保存${savedAt ? ` ${savedAt.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : ""}`
+                  : dirty
+                    ? "有未保存修改"
+                    : "编辑后自动保存"}
+          </span>
+          <div
+            role="tablist"
+            aria-label="笔记视图"
+            className="inline-flex rounded-lg border border-line bg-paper-deep/70 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "preview"}
+              data-note-mode="preview"
+              onClick={() => setViewMode("preview")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                viewMode === "preview"
+                  ? "bg-card text-accent-deep shadow-sm"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              <Eye className="h-3 w-3" aria-hidden="true" />
+              预览
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "edit"}
+              data-note-mode="edit"
+              onClick={() => setViewMode("edit")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                viewMode === "edit"
+                  ? "bg-card text-accent-deep shadow-sm"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              编辑
+            </button>
+          </div>
+        </div>
       </div>
 
       {!artifact ? (
@@ -187,14 +238,39 @@ export function NoteEditor({
               {error}
             </div>
           ) : null}
-          <textarea
-            value={text}
-            onChange={(event) => handleChange(event.target.value)}
-            maxLength={50000}
-            placeholder="在这里记录你的学习笔记、疑问与复习提醒…"
-            className="min-h-0 flex-1 resize-none bg-paper/30 px-4 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-soft/60 focus:bg-card focus:outline-none"
-            data-note-textarea="true"
-          />
+          {viewMode === "preview" ? (
+            <div
+              className="min-h-0 flex-1 overflow-y-auto bg-paper/20 px-4 py-3"
+              data-note-preview="true"
+            >
+              {text.trim() ? (
+                <RichContent content={text} className="text-sm leading-relaxed text-ink" />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-3 py-10 text-center">
+                  <p className="text-xs leading-relaxed text-ink-soft">
+                    还没有笔记内容，切换到编辑开始记录吧。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("edit")}
+                    className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs text-ink transition hover:border-accent/40 hover:text-accent"
+                  >
+                    开始编辑
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              value={text}
+              onChange={(event) => handleChange(event.target.value)}
+              maxLength={50000}
+              placeholder="在这里记录你的学习笔记、疑问与复习提醒…"
+              className="min-h-0 flex-1 resize-none bg-paper/30 px-4 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-soft/60 focus:bg-card focus:outline-none"
+              data-note-textarea="true"
+            />
+          )}
           <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2">
             <span className="text-[10px] text-ink-soft">{text.length} / 50000 字</span>
             <button

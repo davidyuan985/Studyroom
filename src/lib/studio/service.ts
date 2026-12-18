@@ -106,6 +106,7 @@ export async function generateAndSaveArtifact(
     resourceTitle: resource.title,
     text: resource.extractedText,
     type,
+    userId,
   });
 
   const title = getArtifactTitle(resource.title, type);

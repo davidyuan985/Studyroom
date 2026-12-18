@@ -35,6 +35,7 @@ import { FlashcardsView } from "./flashcards-view";
 import { MindmapView } from "./mindmap-view";
 import { NoteEditor } from "./note-editor";
 import { QuizView } from "./quiz-view";
+import { ResourcePicker } from "./resource-picker";
 import { TimelineView } from "./timeline-view";
 import type {
   StudioArtifactDto,
@@ -698,26 +699,15 @@ export function StudioWorkbench({
                   />
                 ) : null}
               </div>
-              <select
+              <ResourcePicker
                 id="studio-resource-select"
+                options={combinedOptions}
                 value={selectedResource?.id ?? ""}
-                onChange={(event) => {
-                  const next = combinedOptions.find((item) => item.id === event.target.value);
+                onChange={(nextId) => {
+                  const next = combinedOptions.find((item) => item.id === nextId);
                   if (next) setSelectedResource(next);
                 }}
-                data-studio-resource-select="true"
-                className="min-w-0 flex-1 rounded-xl border border-line bg-paper/50 px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none sm:max-w-[340px]"
-              >
-                {combinedOptions.length === 0 ? (
-                  <option value="">暂无可选资料</option>
-                ) : null}
-                {combinedOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.title}
-                    {option.hasText ? "" : "（暂无足够正文）"}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
         </div>

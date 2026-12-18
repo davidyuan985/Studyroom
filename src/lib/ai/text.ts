@@ -386,11 +386,27 @@ function countOverlap(questionTokens: string[], chunkTokens: Set<string>): numbe
   return score;
 }
 
-/** 基于问题关键词与片段词项重合度检索最相关片段 */
+export type RetrieveChunksOptions = {
+  currentPage?: number;
+  pageCount?: number;
+};
+
+function estimateChunkPage(
+  chunk: TextChunk,
+  totalLength: number,
+  pageCount: number,
+): number {
+  const safeTotal = totalLength > 0 ? totalLength : 1;
+  const ratio = Math.min(1, Math.max(0, chunk.start / safeTotal));
+  return Math.min(pageCount, Math.floor(ratio * pageCount) + 1);
+}
+
+/** 基于问题关键词与片段词项重合度检索最相关片段；可对当前页附近片段适当加权 */
 export function retrieveChunks(
   chunks: TextChunk[],
   question: string,
   limit = 4,
+  options: RetrieveChunksOptions = {},
 ): ScoredChunk[] {
   const questionTokens = [...new Set(tokenizeForSearch(question))];
   if (questionTokens.length === 0) return [];
@@ -403,13 +419,171 @@ export function retrieveChunks(
       const chunkTokens = new Set(tokenizeForSearch(chunk.text));
       return { chunk, score: countOverlap(questionTokens, chunkTokens) };
     })
-    .filter((item) => item.score >= minScore)
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return a.chunk.index - b.chunk.index;
-    });
+    .filter((item) => item.score >= minScore);
 
-  return scored.slice(0, limit);
+  const { currentPage, pageCount } = options;
+  const canApplyPageBoost =
+    typeof currentPage === "number" &&
+    Number.isInteger(currentPage) &&
+    currentPage >= 1 &&
+    typeof pageCount === "number" &&
+    Number.isInteger(pageCount) &&
+    pageCount > 1 &&
+    currentPage <= pageCount &&
+    scored.length > 0;
+
+  let ranked = scored;
+  if (canApplyPageBoost) {
+    const totalLength = chunks.reduce((max, chunk) => Math.max(max, chunk.end), 0) || 1;
+    ranked = scored.map((item) => {
+      const estimatedPage = estimateChunkPage(item.chunk, totalLength, pageCount);
+      const distance = Math.abs(estimatedPage - currentPage);
+      const bonus = distance === 0 ? 2 : distance === 1 ? 1 : 0;
+      return { chunk: item.chunk, score: item.score + bonus };
+    });
+  }
+
+  ranked.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.chunk.index - b.chunk.index;
+  });
+
+  return ranked.slice(0, limit);
+}
+
+const FOLLOW_UP_GENERIC_KEYWORDS = new Set([
+  "具有",
+  "称为",
+  "叫做",
+  "作为",
+  "用来",
+  "用于",
+  "表示",
+  "是指",
+  "如下",
+  "例如",
+  "比如",
+  "其中",
+  "之间",
+  "包括",
+  "包含",
+  "以及",
+  "或者",
+  "能够",
+  "可以",
+  "一个",
+  "一些",
+  "一种",
+  "这种",
+  "这类",
+  "整体",
+  "部分",
+  "方面",
+  "情况",
+  "时候",
+  "问题",
+  "内容",
+  "资料",
+  "同学",
+  "如下所示",
+]);
+
+/** 基于资料片段关键词生成 2–3 条紧扣当前资料的继续追问建议 */
+export function buildFollowUpQuestions(input: {
+  title: string;
+  question: string;
+  excerpts: string[];
+  currentPage?: number;
+  pageCount?: number;
+}): string[] {
+  const question = input.question.trim();
+  const hasValidPage =
+    typeof input.currentPage === "number" &&
+    Number.isInteger(input.currentPage) &&
+    input.currentPage >= 1 &&
+    typeof input.pageCount === "number" &&
+    Number.isInteger(input.pageCount) &&
+    input.pageCount >= 1 &&
+    input.currentPage <= input.pageCount;
+  const page = hasValidPage ? (input.currentPage as number) : null;
+
+  const corpus = input.excerpts.join("\n");
+  const keywords = extractKeywords(corpus, 8)
+    .map((keyword) => keyword.trim())
+    .filter((keyword) => {
+      if (keyword.length < 2) return false;
+      if (question.includes(keyword)) return false;
+      if (FOLLOW_UP_GENERIC_KEYWORDS.has(keyword)) return false;
+      return true;
+    });
+  const uniqueKeywords: string[] = [];
+  for (const keyword of keywords) {
+    if (!uniqueKeywords.includes(keyword)) uniqueKeywords.push(keyword);
+  }
+
+  const candidates: string[] = [];
+  const questionKey = truncateText(question, 80);
+  const pushCandidate = (text: string) => {
+    const cleaned = truncateText(text, 80);
+    if (!cleaned) return;
+    if (cleaned === questionKey || cleaned === question) return;
+    if (!candidates.includes(cleaned)) candidates.push(cleaned);
+  };
+
+  const kw1 = uniqueKeywords[0] ? truncateText(uniqueKeywords[0], 16) : null;
+  const kw2 = uniqueKeywords[1] ? truncateText(uniqueKeywords[1], 16) : null;
+  const kw3 = uniqueKeywords[2] ? truncateText(uniqueKeywords[2], 16) : null;
+  const shortTitle = truncateText(input.title, 20) || "这份资料";
+
+  if (kw1 && kw2 && kw3) {
+    pushCandidate(
+      page
+        ? `请结合第 ${page} 页附近内容，进一步解释「${kw1}」。`
+        : `请进一步解释「${kw1}」的含义与作用。`,
+    );
+    pushCandidate(`资料中「${kw1}」与「${kw2}」之间有什么联系或区别？`);
+    pushCandidate(`能否结合资料中的例子或推导，说明「${kw3}」？`);
+  } else if (kw1 && kw2) {
+    pushCandidate(
+      page
+        ? `请结合第 ${page} 页附近内容，进一步解释「${kw1}」。`
+        : `请进一步解释「${kw1}」的含义与作用。`,
+    );
+    pushCandidate(`资料中「${kw1}」与「${kw2}」之间有什么联系或区别？`);
+    pushCandidate(`能否结合资料中的例子或推导，说明「${kw2}」？`);
+  } else if (kw1) {
+    pushCandidate(
+      page
+        ? `请结合第 ${page} 页附近内容，进一步解释「${kw1}」。`
+        : `请进一步解释「${kw1}」的含义与作用。`,
+    );
+    pushCandidate(`资料中关于「${kw1}」有哪些容易混淆的概念？`);
+    pushCandidate(`能否结合资料中的例子，说明「${kw1}」的应用场景？`);
+  } else {
+    pushCandidate(
+      page
+        ? `请结合第 ${page} 页附近内容，梳理本页的核心要点。`
+        : `请梳理「${shortTitle}」的核心要点。`,
+    );
+    pushCandidate(`资料中「${shortTitle}」这一部分有哪些容易混淆的概念？`);
+    pushCandidate(`请结合资料中的例子，说明「${shortTitle}」的重点内容。`);
+  }
+
+  const fallbacks = [
+    page
+      ? `请结合第 ${page} 页附近内容，梳理本页的核心要点。`
+      : `请梳理「${shortTitle}」的核心要点。`,
+    `资料中「${shortTitle}」这一部分有哪些容易混淆的概念？`,
+    `请结合资料中的例子，说明「${shortTitle}」的重点内容。`,
+    "这份资料中有哪些需要重点记忆的结论或公式？",
+    "请用更通俗的方式解释资料中的关键概念。",
+  ];
+  for (const fallback of fallbacks) {
+    if (candidates.length >= 3) break;
+    pushCandidate(fallback);
+  }
+
+  return candidates.slice(0, 3);
 }
 
 /** 根据资料标题与章节生成 3 条可点击的快捷提问建议 */
