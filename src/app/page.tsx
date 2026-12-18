@@ -107,7 +107,7 @@ export default async function HomePage() {
                 </Link>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                演示账号自带 5 门真实课程与 28 份学习资料（含已提取正文与在线原文件），无需配置即可体验。
+                演示账号自带 7 门真实课程与 107 份学习资料（含数学分析、高等代数、大学英语与已提取正文），无需配置即可体验。
               </p>
             </div>
           )}
@@ -257,12 +257,12 @@ export default async function HomePage() {
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {[
                 {
-                  title: "5 门真实课程",
-                  desc: "来自 Bookroom 书房：现代农业概论、大学物理实验、高等数学、概率论与数理统计、大学英语。",
+                  title: "7 门真实课程",
+                  desc: "来自 Bookroom 与本地学习资料：现代农业概论、大学物理实验、数学分析、高等代数、高等数学、概率论与数理统计、大学英语。",
                 },
                 {
-                  title: "28 份学习资料",
-                  desc: "涵盖课程课件、课程总结、真题、物理实验资料、期中测试与长篇小说，支持在线阅读与下载。",
+                  title: "107 份学习资料",
+                  desc: "涵盖数学分析按章教材与讲义、高等代数习题解答、英语四六级词汇与真题、农概课件真题、物理实验资料与长篇小说，支持在线阅读与下载。",
                 },
                 {
                   title: "AI 问答与学习台",

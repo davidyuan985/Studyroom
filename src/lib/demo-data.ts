@@ -12,6 +12,12 @@ import {
   BASELINE_SUBJECTS,
   isBaselineResourceId,
 } from "./baseline-materials";
+import {
+  LOCAL_COURSES,
+  LOCAL_RESOURCES,
+  LOCAL_SUBJECTS,
+  isLocalResourceId,
+} from "./local-materials";
 
 export const DEMO_CREDENTIALS = {
   username: "demo",
@@ -25,9 +31,9 @@ export const DEMO_USER_PROFILE = {
   role: "DEMO" as const,
 } as const;
 
-export const DEMO_SUBJECTS = BASELINE_SUBJECTS;
-export const DEMO_COURSES = BASELINE_COURSES;
-export const DEMO_RESOURCES = BASELINE_RESOURCES;
+export const DEMO_SUBJECTS = [...BASELINE_SUBJECTS, ...LOCAL_SUBJECTS];
+export const DEMO_COURSES = [...BASELINE_COURSES, ...LOCAL_COURSES];
+export const DEMO_RESOURCES = [...BASELINE_RESOURCES, ...LOCAL_RESOURCES];
 
 export const DEMO_ANNOUNCEMENTS = [
   {
@@ -73,13 +79,13 @@ export type DemoResetResult = {
   resourceCount: number;
 };
 
-const BASELINE_SUBJECT_IDS = BASELINE_SUBJECTS.map((subject) => subject.id);
-const BASELINE_COURSE_IDS = BASELINE_COURSES.map((course) => course.id);
-const BASELINE_RESOURCE_IDS = BASELINE_RESOURCES.map((resource) => resource.id);
+const BASELINE_SUBJECT_IDS = DEMO_SUBJECTS.map((subject) => subject.id);
+const BASELINE_COURSE_IDS = DEMO_COURSES.map((course) => course.id);
+const BASELINE_RESOURCE_IDS = DEMO_RESOURCES.map((resource) => resource.id);
 
 async function assertBaselineFilesExist(): Promise<void> {
   const missing: string[] = [];
-  for (const resource of BASELINE_RESOURCES) {
+  for (const resource of DEMO_RESOURCES) {
     const storagePath = `${resource.id}/${resource.fileName}`;
     if (!(await storedFileExists(storagePath))) {
       missing.push(resource.fileName);
@@ -98,14 +104,14 @@ function baselineCreatedAt(index: number): Date {
   // 让资料库列表按预导入顺序（最新在前）稳定展示
   return new Date(
     Date.UTC(2026, 8, 1, 8, 0, 0) +
-      (BASELINE_RESOURCES.length - index) * 60_000,
+      (DEMO_RESOURCES.length - index) * 60_000,
   );
 }
 
 /**
  * 重置演示账号：清空演示账号的全部学习数据并恢复为初始的 4 个科目、
- * 5 门课程与 28 份来自 Bookroom 的真实学习资料。只操作 username 为 demo 的账号；
- * 基线资料行与文件保留不删，以保护其他用户的收藏、关注与阅读进度。
+ * 7 门课程与 107 份真实学习资料（Bookroom 预导入 + 本地学习资料补充）。
+ * 只操作 username 为 demo 的账号；基线资料行与文件保留不删，以保护其他用户的收藏、关注与阅读进度。
  */
 export async function resetDemoData(): Promise<DemoResetResult> {
   await assertBaselineFilesExist();
@@ -301,7 +307,7 @@ export async function resetDemoData(): Promise<DemoResetResult> {
 
   // 仅清理演示账号新增的非基线资源目录；预导出的基线资料文件保留不删
   for (const resourceId of removedResourceIds) {
-    if (isBaselineResourceId(resourceId)) continue;
+    if (isBaselineResourceId(resourceId) || isLocalResourceId(resourceId)) continue;
     try {
       await removeResourceDir(resourceId);
     } catch (error) {

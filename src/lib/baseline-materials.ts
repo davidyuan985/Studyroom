@@ -70,10 +70,13 @@ export const BASELINE_SUBJECTS: BaselineSubject[] = [
     "aliases": [
       "数学",
       "高等数学",
+      "数学分析",
+      "高等代数",
+      "线性代数",
       "概率论",
       "数理统计"
     ],
-    "description": "高等数学、概率论与数理统计课程。"
+    "description": "高等数学、数学分析、高等代数与概率论课程。"
   },
   {
     "id": "bookroom-subject-lang",
@@ -82,10 +85,13 @@ export const BASELINE_SUBJECTS: BaselineSubject[] = [
     "aliases": [
       "英语",
       "大学英语",
+      "四级",
+      "六级",
+      "四六级",
       "文学",
       "人文阅读"
     ],
-    "description": "大学英语与课外阅读资料。"
+    "description": "大学英语、四六级与课外阅读资料。"
   }
 ];
 
@@ -115,7 +121,7 @@ export const BASELINE_COURSES: BaselineCourse[] = [
     "subjectId": "bookroom-subject-lang",
     "title": "大学英语",
     "code": null,
-    "description": "阅读、表达与日常积累。",
+    "description": "四六级真题、词汇、读写与阅读积累。",
     "color": "#B07A5A",
     "icon": "📖",
     "semester": "2026 秋季"
