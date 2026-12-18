@@ -16,7 +16,7 @@ export function DemoResetButton() {
       action={formAction}
       onSubmit={(event) => {
         const confirmed = window.confirm(
-          "将清空演示账号当前所有学习记录并恢复初始的 7 门课程与 107 份真实学习资料，是否继续？",
+          "将清空演示账号当前所有学习记录与上传的资料，并恢复为初始空白状态，是否继续？",
         );
         if (!confirmed) event.preventDefault();
       }}

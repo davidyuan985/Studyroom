@@ -107,7 +107,7 @@ export default async function HomePage() {
                 </Link>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                演示账号自带 7 门真实课程与 107 份学习资料（含数学分析、高等代数、大学英语与已提取正文），无需配置即可体验。
+                演示账号初始为干净的空白书房，不预置任何资料；登录后可上传自己的 PDF、DOCX、TXT、Markdown 等资料，立即体验阅读、AI 问答与 Notebook 学习台。
               </p>
             </div>
           )}
@@ -252,21 +252,21 @@ export default async function HomePage() {
               演示账号里有什么
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
-              点击上方「一键体验演示账号」，立刻进入一间准备好的示范书房。
+              点击上方「一键体验演示账号」，立刻进入一间干净的空白书房，上传自己的资料开始体验。
             </p>
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {[
                 {
-                  title: "7 门真实课程",
-                  desc: "预置大学跨专业真实学习资料：现代农业概论、大学物理实验、数学分析、高等代数、高等数学、概率论与数理统计、大学英语。",
-                },
-                {
-                  title: "107 份学习资料",
-                  desc: "涵盖数学分析按章教材与讲义、高等代数习题解答、英语四六级词汇与真题、农概课件真题、物理实验资料与长篇小说，支持在线阅读与下载。",
+                  title: "干净的空白书房",
+                  desc: "仓库与演示账号均不预置任何学习资料，登录后可通过上传页导入自己的 PDF、DOCX、TXT、Markdown、HTML 等资料。",
                 },
                 {
                   title: "AI 问答与学习台",
-                  desc: "已提取正文的资料可直接用于 AI 问答与 Notebook Studio；扫描版 PDF 与转换版 EPUB 也能流畅阅读。",
+                  desc: "上传并提取正文后，可基于自己的资料进行 AI 问答与继续追问，并用 Notebook Studio 生成抽认卡、随堂测验、思维导图、时间线与学习笔记。",
+                },
+                {
+                  title: "社区与每日打卡",
+                  desc: "在互助社区发起学习话题或求资料帖，每天打卡记录学习心得与图片，并在通知中心与个人中心查看汇总。",
                 },
               ].map((item) => (
                 <div

@@ -1,24 +1,7 @@
 import { promises as fs } from "node:fs";
 import { hashSync } from "bcryptjs";
-import {
-  resolveStoredPath,
-  removeResourceDir,
-  storedFileExists,
-} from "./storage";
+import { resolveStoredPath, removeResourceDir } from "./storage";
 import { prisma } from "./prisma";
-import {
-  BASELINE_COURSES,
-  BASELINE_RESOURCES,
-  BASELINE_SUBJECTS,
-  isBaselineResourceId,
-} from "./baseline-materials";
-import {
-  LOCAL_COURSES,
-  LOCAL_RESOURCES,
-  LOCAL_SUBJECTS,
-  isLocalResourceId,
-} from "./local-materials";
-import { buildDemoArtifactRows, DEMO_PRESET_ARTIFACT_IDS } from "./demo-artifacts";
 
 export const DEMO_CREDENTIALS = {
   username: "demo",
@@ -31,10 +14,6 @@ export const DEMO_USER_PROFILE = {
   bio: "书房社区的公共体验账号，欢迎随意探索与重置",
   role: "DEMO" as const,
 } as const;
-
-export const DEMO_SUBJECTS = [...BASELINE_SUBJECTS, ...LOCAL_SUBJECTS];
-export const DEMO_COURSES = [...BASELINE_COURSES, ...LOCAL_COURSES];
-export const DEMO_RESOURCES = [...BASELINE_RESOURCES, ...LOCAL_RESOURCES];
 
 export const DEMO_ANNOUNCEMENTS = [
   {
@@ -80,43 +59,12 @@ export type DemoResetResult = {
   resourceCount: number;
 };
 
-const BASELINE_SUBJECT_IDS = DEMO_SUBJECTS.map((subject) => subject.id);
-const BASELINE_COURSE_IDS = DEMO_COURSES.map((course) => course.id);
-const BASELINE_RESOURCE_IDS = DEMO_RESOURCES.map((resource) => resource.id);
-
-async function assertBaselineFilesExist(): Promise<void> {
-  const missing: string[] = [];
-  for (const resource of DEMO_RESOURCES) {
-    const storagePath = `${resource.id}/${resource.fileName}`;
-    if (!(await storedFileExists(storagePath))) {
-      missing.push(resource.fileName);
-    }
-  }
-  if (missing.length > 0) {
-    throw new Error(
-      `缺少 ${missing.length} 份预置学习资料文件（${missing.slice(0, 3).join("、")}${
-        missing.length > 3 ? " 等" : ""
-      }），请确认 storage/uploads 下的预导入资料完整后再重置演示数据。`,
-    );
-  }
-}
-
-function baselineCreatedAt(index: number): Date {
-  // 让资料库列表按预导入顺序（最新在前）稳定展示
-  return new Date(
-    Date.UTC(2026, 8, 1, 8, 0, 0) +
-      (DEMO_RESOURCES.length - index) * 60_000,
-  );
-}
-
 /**
- * 重置演示账号：清空演示账号的全部学习数据并恢复为初始的 4 个科目、
- * 7 门课程与 107 份预置大学跨专业真实学习资料，同时重新预置 2 份代表性资料的
- * Notebook 学习产物（抽认卡、随堂测验、思维导图、时间线与示范笔记）。
- * 只操作 username 为 demo 的账号；基线资料行与文件保留不删，以保护其他用户的收藏、关注与阅读进度。
+ * 重置演示账号：清空演示账号的全部学习数据并恢复为干净的空白书房。
+ * 仓库不预置任何学习资料，用户可自行上传自己的资料。
+ * 只操作 username 为 demo 的账号，不影响普通用户的数据。
  */
 export async function resetDemoData(): Promise<DemoResetResult> {
-  await assertBaselineFilesExist();
   const passwordHash = hashSync(DEMO_CREDENTIALS.password, 10);
   let removedResourceIds: string[] = [];
 
@@ -130,14 +78,11 @@ export async function resetDemoData(): Promise<DemoResetResult> {
     if (existing) {
       userId = existing.id;
 
-      const nonBaselineResources = await tx.resource.findMany({
-        where: {
-          userId,
-          id: { notIn: BASELINE_RESOURCE_IDS },
-        },
+      const ownedResources = await tx.resource.findMany({
+        where: { userId },
         select: { id: true },
       });
-      removedResourceIds = nonBaselineResources.map((item) => item.id);
+      removedResourceIds = ownedResources.map((item) => item.id);
 
       await tx.notification.deleteMany({
         where: { OR: [{ userId }, { actorId: userId }] },
@@ -151,16 +96,11 @@ export async function resetDemoData(): Promise<DemoResetResult> {
       await tx.subjectFollow.deleteMany({ where: { userId } });
       await tx.courseFollow.deleteMany({ where: { userId } });
 
-      await tx.resource.deleteMany({
-        where: { userId, id: { notIn: BASELINE_RESOURCE_IDS } },
-      });
-      await tx.course.deleteMany({
-        where: { userId, id: { notIn: BASELINE_COURSE_IDS } },
-      });
+      await tx.resource.deleteMany({ where: { userId } });
+      await tx.course.deleteMany({ where: { userId } });
       await tx.subject.deleteMany({
         where: {
           createdById: userId,
-          id: { notIn: BASELINE_SUBJECT_IDS },
           courses: { none: {} },
           resources: { none: {} },
         },
@@ -189,136 +129,10 @@ export async function resetDemoData(): Promise<DemoResetResult> {
       userId = created.id;
     }
 
-    for (const subject of DEMO_SUBJECTS) {
-      const data = {
-        name: subject.name,
-        nameKey: subject.nameKey,
-        aliases: JSON.stringify(subject.aliases),
-        description: subject.description,
-        createdById: userId,
-      };
-      await tx.subject.upsert({
-        where: { id: subject.id },
-        create: { id: subject.id, ...data },
-        update: data,
-      });
-    }
-
-    for (const course of DEMO_COURSES) {
-      const data = {
-        userId,
-        subjectId: course.subjectId,
-        title: course.title,
-        code: course.code,
-        description: course.description,
-        color: course.color,
-        icon: course.icon,
-        semester: course.semester,
-      };
-      await tx.course.upsert({
-        where: { id: course.id },
-        create: { id: course.id, ...data },
-        update: data,
-      });
-    }
-
-    for (let index = 0; index < DEMO_RESOURCES.length; index++) {
-      const definition = DEMO_RESOURCES[index];
-      const data = {
-        userId,
-        courseId: definition.courseId,
-        subjectId: definition.subjectId,
-        title: definition.title,
-        description: definition.description,
-        category: definition.category,
-        format: definition.format,
-        materialType: definition.materialType,
-        answerStatus: definition.answerStatus,
-        pageCount: definition.pageCount,
-        tags: JSON.stringify(definition.tags),
-        semester: definition.semester,
-        fileName: definition.fileName,
-        fileSize: definition.fileSize,
-        mimeType: definition.mimeType,
-        fileUrl: null,
-        extractedText: definition.extractedText,
-      };
-
-      await tx.resource.upsert({
-        where: { id: definition.id },
-        create: {
-          id: definition.id,
-          ...data,
-          createdAt: baselineCreatedAt(index),
-        },
-        update: data,
-      });
-
-      await tx.resourceAsset.deleteMany({
-        where: { resourceId: definition.id },
-      });
-      await tx.resourceAsset.create({
-        data: {
-          resourceId: definition.id,
-          kind: "DOCUMENT",
-          fileName: definition.fileName,
-          fileSize: definition.fileSize,
-          mimeType: definition.mimeType,
-          storagePath: `${definition.id}/${definition.fileName}`,
-          sortOrder: 0,
-        },
-      });
-    }
-
-    for (const artifact of buildDemoArtifactRows(DEMO_RESOURCES)) {
-      await tx.studioArtifact.upsert({
-        where: { id: artifact.id },
-        create: {
-          id: artifact.id,
-          userId,
-          resourceId: artifact.resourceId,
-          courseId: artifact.courseId,
-          type: artifact.type,
-          title: artifact.title,
-          content: artifact.content,
-          progress: artifact.progress,
-        },
-        update: {
-          userId,
-          resourceId: artifact.resourceId,
-          courseId: artifact.courseId,
-          type: artifact.type,
-          title: artifact.title,
-          content: artifact.content,
-          progress: artifact.progress,
-        },
-      });
-    }
-
-    for (const subject of DEMO_SUBJECTS) {
-      await tx.subjectFollow.upsert({
-        where: {
-          userId_subjectId: { userId, subjectId: subject.id },
-        },
-        create: { userId, subjectId: subject.id },
-        update: {},
-      });
-    }
-
-    for (const course of DEMO_COURSES) {
-      await tx.courseFollow.upsert({
-        where: {
-          userId_courseId: { userId, courseId: course.id },
-        },
-        create: { userId, courseId: course.id },
-        update: {},
-      });
-    }
-
     return {
       userId,
-      courseCount: DEMO_COURSES.length,
-      resourceCount: DEMO_RESOURCES.length,
+      courseCount: 0,
+      resourceCount: 0,
     };
   });
 
@@ -332,9 +146,8 @@ export async function resetDemoData(): Promise<DemoResetResult> {
     console.error("[demo-data] 清理打卡图片失败：", error);
   }
 
-  // 仅清理演示账号新增的非基线资源目录；预导出的基线资料文件保留不删
+  // 清理演示账号上传的资料目录
   for (const resourceId of removedResourceIds) {
-    if (isBaselineResourceId(resourceId) || isLocalResourceId(resourceId)) continue;
     try {
       await removeResourceDir(resourceId);
     } catch (error) {
@@ -347,7 +160,7 @@ export async function resetDemoData(): Promise<DemoResetResult> {
 }
 
 /**
- * 确保演示账号与基线数据存在；若缺失或被删减则自动恢复。
+ * 确保演示账号存在；不存在时自动初始化一个干净的空白书房。
  */
 export async function ensureDemoData(): Promise<
   DemoResetResult & { repaired: boolean }
@@ -360,22 +173,7 @@ export async function ensureDemoData(): Promise<
     },
   });
 
-  const presetArtifactCount = existing
-    ? await prisma.studioArtifact.count({
-        where: {
-          userId: existing.id,
-          id: { in: DEMO_PRESET_ARTIFACT_IDS },
-        },
-      })
-    : 0;
-
-  if (
-    existing &&
-    existing.role === DEMO_USER_PROFILE.role &&
-    existing._count.courses === DEMO_COURSES.length &&
-    existing._count.resources === BASELINE_RESOURCE_IDS.length &&
-    presetArtifactCount === DEMO_PRESET_ARTIFACT_IDS.length
-  ) {
+  if (existing && existing.role === DEMO_USER_PROFILE.role) {
     return {
       userId: existing.id,
       courseCount: existing._count.courses,
