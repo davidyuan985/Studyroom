@@ -7,11 +7,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { DemoLoginButton } from "@/components/auth/demo-login-button";
+import { FortuneBadge } from "@/components/checkin/fortune-badge";
 import { AnnouncementBanner } from "@/components/home/announcement-banner";
 import { CourseCard } from "@/components/home/course-card";
 import { ResourceCard } from "@/components/home/resource-card";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth";
+import { getBeijingDateString } from "@/lib/checkin/date";
+import { getDailyFortune } from "@/lib/checkin/fortune";
 import { listActiveAnnouncements } from "@/lib/community/queries";
 import { NAV_ITEMS } from "@/lib/nav";
 import { prisma } from "@/lib/prisma";
@@ -44,6 +47,9 @@ export default async function HomePage() {
   ]);
   const courses = data?.[0] ?? [];
   const resources = data?.[1] ?? [];
+  const fortune = user
+    ? getDailyFortune(user.id, getBeijingDateString())
+    : null;
 
   return (
     <AppShell user={user}>
@@ -163,9 +169,12 @@ export default async function HomePage() {
           <div className="rounded-3xl border border-line bg-card/60 p-5 sm:p-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-serif text-2xl font-semibold text-ink">
-                  我的书房
-                </h2>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-serif text-2xl font-semibold text-ink">
+                    我的书房
+                  </h2>
+                  {fortune ? <FortuneBadge fortune={fortune} /> : null}
+                </div>
                 <p className="mt-1 text-sm text-ink-soft">
                   {courses.length > 0 || resources.length > 0
                     ? "这是你目前收进来的课程与资料。"

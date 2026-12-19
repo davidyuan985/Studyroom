@@ -16,6 +16,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/actions/auth";
 import { CheckinRecordCard } from "@/components/checkin/checkin-record-card";
+import { FortuneBadge } from "@/components/checkin/fortune-badge";
 import { DemoResetButton } from "@/components/profile/demo-reset-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCurrentUser } from "@/lib/auth";
@@ -25,6 +26,7 @@ import {
   getBeijingDateString,
 } from "@/lib/checkin/date";
 import { getCheckinSummary, listMyCheckins } from "@/lib/checkin/queries";
+import { getDailyFortune } from "@/lib/checkin/fortune";
 import { getDailyQuote } from "@/lib/checkin/quotes";
 import {
   RESOURCE_CATEGORY_LABELS,
@@ -88,6 +90,7 @@ export default async function ProfilePage() {
 
   const today = getBeijingDateString();
   const quote = getDailyQuote(today);
+  const fortune = getDailyFortune(user.id, today);
   const todayLabel = formatCheckinDateLabel(today);
   const isDemo = user.role === "DEMO";
 
@@ -426,11 +429,14 @@ export default async function ProfilePage() {
       </div>
 
       <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-ink">
-            <CalendarCheck className="h-4 w-4 text-accent" aria-hidden="true" />
-            我的打卡记录
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-ink">
+              <CalendarCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+              我的打卡记录
+            </h2>
+            <FortuneBadge fortune={fortune} />
+          </div>
           <Link
             href="/checkin"
             className="text-xs font-medium text-accent underline-offset-4 hover:underline"

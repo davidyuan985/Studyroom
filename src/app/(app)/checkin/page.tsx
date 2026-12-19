@@ -10,6 +10,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckinForm } from "@/components/checkin/checkin-form";
 import { CheckinRecordCard } from "@/components/checkin/checkin-record-card";
+import { FortuneCard } from "@/components/checkin/fortune-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -23,6 +24,7 @@ import {
   listMyCheckins,
   listPublicCheckins,
 } from "@/lib/checkin/queries";
+import { getDailyFortune } from "@/lib/checkin/fortune";
 import { getDailyQuote } from "@/lib/checkin/quotes";
 
 export const metadata = {
@@ -35,6 +37,7 @@ export default async function CheckinPage() {
 
   const today = getBeijingDateString();
   const quote = getDailyQuote(today);
+  const fortune = getDailyFortune(user.id, today);
   const dateLabel = formatCheckinDateLabel(today);
 
   const [todayCheckin, myCheckins, publicCheckins, summary] = await Promise.all([
@@ -61,22 +64,26 @@ export default async function CheckinPage() {
         </span>
       </header>
 
-      <section className="relative overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/20 via-card to-sage/10 p-5 shadow-sm sm:p-7">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/25 text-accent-deep">
-            <Quote className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-medium tracking-wide text-accent-deep">
-              今日学习赠语
-            </p>
-            <blockquote className="mt-2 font-serif text-xl leading-relaxed text-ink sm:text-2xl">
-              “{quote.text}”
-            </blockquote>
-            <p className="mt-2 text-sm text-ink-soft">—— {quote.author}</p>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-stretch">
+        <section className="relative flex items-center overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/20 via-card to-sage/10 p-5 shadow-sm sm:p-7">
+          <div className="flex w-full items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/25 text-accent-deep">
+              <Quote className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-medium tracking-wide text-accent-deep">
+                今日学习赠语
+              </p>
+              <blockquote className="mt-2 font-serif text-xl leading-relaxed text-ink sm:text-2xl">
+                “{quote.text}”
+              </blockquote>
+              <p className="mt-2 text-sm text-ink-soft">—— {quote.author}</p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <FortuneCard fortune={fortune} />
+      </div>
 
       <section
         aria-label="打卡统计"
